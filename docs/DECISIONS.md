@@ -1,0 +1,138 @@
+# Decisions — SIMPEKA (ADR Retrospektif)
+
+Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan arsitektur yang **terlihat dari kode dan migration** per 25 Desember 2026, beserta konsekuensinya. Status bukan berarti keputusan tersebut optimal; beberapa ditandai perlu ditinjau.
+
+## Ringkasan
+
+| ID | Keputusan | Status |
+|---|---|---|
+| ADR-001 | Tabel/model `pengguna` kustom sebagai identitas autentikasi | Terpasang |
+| ADR-002 | Dua role (`admin`, `karyawan`) via kolom `role` + middleware `role` | Terpasang |
+| ADR-003 | SQLite sebagai database lokal/default saat ini | Perlu ditinjau untuk production |
+| ADR-004 | Blade + aset statis `public/`, tanpa Vite/Tailwind di runtime | Terpasang |
+| ADR-005 | Monolit web session; JSON internal hanya untuk presensi | Terpasang |
+| ADR-006 | Validasi absensi berbasis GPS browser + Haversine di server | Terpasang, risiko diterima |
+| ADR-007 | Satu presensi per hari + verifikasi admin untuk pengecualian | Terpasang |
+| ADR-008 | Lifecycle karyawan tanpa hard delete + aktivasi skors otomatis | Terpasang |
+| ADR-009 | Pengaturan lokasi dan jam kerja singleton global | Terpasang |
+| ADR-010 | Alur cuti dua status keputusan tanpa kuota | Terpasang |
+| ADR-011 | Ekspor CSV streaming format lokal (`;`, BOM, formula-safe) | Terpasang |
+| ADR-012 | PHPUnit + SQLite in-memory; CI test saja | Terpasang |
+| ADR-013 | Admin awal lewat Artisan command + env; seeder kosong | Terpasang |
+| ADR-014 | Penamaan domain Bahasa Indonesia, istilah framework Inggris | Terpasang |
+| ADR-015 | Waktu presensi mengikuti zona jadwal, waktu aplikasi untuk modul lain | Perlu ditinjau |
+
+---
+
+## ADR-001 — Tabel `pengguna` Kustom untuk Autentikasi
+
+**Konteks:** Aplikasi memiliki data kepegawaian (jabatan, telepon, status) yang melekat pada akun.
+
+**Keputusan:** Memakai model `App\Models\Pengguna` dan tabel `pengguna`; provider `pengguna` di `config/auth.php`; tabel `users` bawaan tetap ada tetapi tidak dipakai.
+
+**Konsekuensi:** Satu tabel untuk login dan data karyawan; password broker/reset default tidak berfungsi tanpa penyesuaian; kontributor harus ingat bukan model `User`. Kolom `password`, timestamps, dan `email` unique tetap kompatibel dengan guard Laravel.
+
+## ADR-002 — Dua Role dengan Middleware `role`
+
+**Konteks:** Hanya ada dua aktor bisnis: admin dan karyawan.
+
+**Keputusan:** Kolom `role` enum `admin`/`karyawan`; alias middleware `role` → `EnsureRole`; route admin dan karyawan dipisah prefix dan middleware. `EnsureRole` juga menolak akun nonaktif dan me-logout sesi.
+
+**Konsekuensi:** Sederhana dan mudah diuji. Tidak ada permission granular/policy; penambahan role baru memerlukan perubahan middleware, UI, dan test.
+
+## ADR-003 — SQLite sebagai Database Lokal
+
+**Konteks:** Pengembangan lokal dan audit membutuhkan database tanpa server terpisah; konfigurasi MySQL tersedia tetapi tidak dikonfigurasi.
+
+**Keputusan:** `DB_CONNECTION=sqlite`, file `database/database.sqlite`; migration ditulis kompatibel SQLite dan MySQL.
+
+**Konsekuensi:** Mudah dijalankan dan di-backup, tetapi `lockForUpdate()` tidak efektif, penulisan bersamaan dapat terkunci, dan tidak cocok untuk produksi multi-pengguna. Perlu [MIGRATION_PLAN.md](MIGRATION_PLAN.md). Test juga memakai SQLite `:memory:` sehingga perbedaan MySQL tidak tertangkap otomatis.
+
+## ADR-004 — Blade dan Aset Statis Publik
+
+**Konteks:** Lingkungan lokal tidak membutuhkan pipeline build frontend; tampilan per area dibuat dengan CSS/JS vanilla.
+
+**Keputusan:** View Blade memuat `asset('css/...')` dan `asset('js/...')` dari `public/`; layout `layouts/dashboard.blade.php`; partial admin. Scaffold Vite/Tailwind dan `resources/css|js` tetap ada tetapi tidak dipakai.
+
+**Konsekuensi:** Tidak perlu Node saat deploy; aset mudah diubah. Tidak ada cache-busting/minifikasi otomatis; sisa scaffold membingungkan; Chart.js bergantung CDN. Jika pindah ke Vite, seluruh view dan proses deploy harus dimigrasikan bersama.
+
+## ADR-005 — Monolit Web Session dengan JSON Internal untuk Presensi
+
+**Konteks:** Presensi membutuhkan interaksi tanpa reload (ambil GPS, kirim koordinat, tampilkan modal).
+
+**Keputusan:** Semua route di `web` dengan session + CSRF; dua endpoint presensi mengembalikan JSON internal, bukan API publik. `bootstrap/app.php` merender exception sebagai JSON hanya untuk `api/*` atau request yang mengharapkan JSON.
+
+**Konsekuensi:** Tidak ada manajemen token/CORS/versioning. Frontend harus mengirim `Accept: application/json` dan `X-CSRF-TOKEN`. API publik untuk mobile memerlukan desain autentikasi baru (mis. Sanctum) dan rate limit tersendiri.
+
+## ADR-006 — Validasi Absensi: GPS Browser + Haversine Server
+
+**Konteks:** Perusahaan ingin membatasi presensi pada radius kantor tanpa perangkat khusus.
+
+**Keputusan:** Browser mengambil koordinat dengan Geolocation API; server memvalidasi rentang koordinat, menyimpan titik, dan menghitung jarak Haversine (radius bumi 6.371.000 m) terhadap `pengaturan_lokasi`. Radius dan koordinat wajib diatur admin.
+
+**Konsekuensi:** Tidak memerlukan hardware tambahan; hanya berfungsi di HTTPS/localhost. Koordinat dapat dipalsukan sehingga tidak membuktikan keberadaan fisik. Validasi hanya bersifat deterrent; kontrol proses tambahan diperlukan bila integritas harus kuat. UI menampilkan pratinjau jarak di browser, tetapi keputusan akhir tetap di server.
+
+## ADR-007 — Satu Presensi per Hari dan Verifikasi Admin untuk Pengecualian
+
+**Konteks:** Perlu mencegah presensi ganda dan menangani karyawan yang lupa pulang atau tidak hadir.
+
+**Keputusan:**
+
+- Unique (`pengguna_id`, `tanggal`).
+- Keterlambatan dihitung terhadap `jam_masuk + toleransi_menit`; status `Hadir`/`Terlambat`.
+- Pulang hanya dalam jendela `[jam_pulang, jam_pulang + batas_presensi_pulang_menit)` dengan update atomik `whereNull('waktu_pulang')`.
+- Admin dapat menetapkan `Tidak Hadir` (setelah batas pulang) dan `Lupa Presensi Pulang` (record masuk tanpa pulang) dengan verifikator, waktu, catatan.
+
+**Konsekuensi:** Aturan konsisten dan dapat diuji. Karyawan tidak dapat mengoreksi presensi sendiri; kasus di luar jadwal memerlukan prosedur manual. `Tidak Hadir` disimpan sebagai baris `presensi` dengan `waktu_masuk` NULL.
+
+## ADR-008 — Lifecycle Karyawan Tanpa Hard Delete
+
+**Konteks:** Data presensi/cuti historis harus tetap terkait dengan karyawan yang keluar.
+
+**Keputusan:** Tidak ada hapus pengguna. Admin mengubah `status_kepegawaian`; `status_akun` diturunkan otomatis. Setiap perubahan dicatat di `riwayat_status_kepegawaian`; skors memiliki `riwayat_skors` dan diaktifkan kembali otomatis H+1 melalui scheduler + fallback login/daftar karyawan.
+
+**Konsekuensi:** Riwayat dan integritas laporan terjaga. Tidak ada reaktivasi manual untuk `Resign`/`Diberhentikan`/`Kontrak Berakhir` dari UI. Aktivasi otomatis memakai `now()` zona aplikasi sehingga dapat bergeser bila zona jadwal berbeda (ADR-015). Hapus data secara SQL akan cascade ke presensi/cuti/riwayat.
+
+## ADR-009 — Pengaturan Lokasi dan Jam Kerja Singleton
+
+**Konteks:** Satu kantor dengan satu jadwal kerja reguler.
+
+**Keputusan:** `pengaturan_lokasi` (`id=1`) dan `pengaturan_jam_kerja` (`id=1`) di-update via `updateOrCreate`; `hari_kerja` disimpan sebagai array hari ISO; `presensi` merujuk `pengaturan_jam_kerja_id`.
+
+**Konsekuensi:** Sederhana untuk satu lokasi. Tidak mendukung multi-cabang, shift bergilir, atau jadwal per karyawan. Perubahan jadwal tidak mengubah record presensi lama (hanya `id` jadwal yang tersimpan; detail jam historis tidak di-snapshot).
+
+## ADR-010 — Alur Cuti Sederhana
+
+**Keputusan:** Karyawan mengajukan cuti/izin dengan tanggal dan alasan; status `Menunggu`, lalu admin memutuskan `Disetujui`/`Ditolak` dengan catatan. Bentrok dicek terhadap pengajuan `Menunggu`/`Disetujui` milik karyawan yang sama; cuti disetujui mengecualikan karyawan dari antrean `Tidak Hadir`.
+
+**Konsekuensi:** Tidak ada saldo/kuota cuti, lampiran, pembatalan, atau persetujuan berjenjang. Perlindungan bentrok bergantung pada transaksi dan `lockForUpdate()` yang tidak efektif di SQLite; tidak ada constraint eksklusif rentang tanggal.
+
+## ADR-011 — Ekspor CSV Format Lokal dan Aman
+
+**Keputusan:** Ekspor laporan memakai `StreamedResponse`, `chunk(500)`, BOM UTF-8, delimiter `;`, tanggal `d-m-Y`, dan prefix `'` untuk nilai teks yang dapat ditafsirkan sebagai formula spreadsheet.
+
+**Konsekuensi:** Ramah Excel berlocale Indonesia dan hemat memori. Bukan format standar RFC 4180 murni (delimiter koma); tidak ada PDF/XLSX. Setiap kolom teks baru wajib melewati `safeSpreadsheetValue()`.
+
+## ADR-012 — PHPUnit + SQLite In-Memory dan CI Test Saja
+
+**Keputusan:** Suite PHPUnit dijalankan pada SQLite `:memory:` dengan `RefreshDatabase`; GitHub Actions hanya menjalankan `php artisan test` pada PHP 8.3.
+
+**Konsekuensi:** Cepat, tidak menyentuh database lokal, dan domain PHP cukup terlindungi. Tidak ada browser test, MySQL test, coverage gate, atau lint gate; regresi UI dan perbedaan driver database tidak tertangkap.
+
+## ADR-013 — Admin Awal via Artisan Command dan Environment
+
+**Keputusan:** Seeder sengaja kosong; admin awal dibuat dengan `php artisan simpeka:admin` menggunakan `SIMPEKA_ADMIN_*` dari `config/simpeka.php`. Password admin minimal 12 karakter; command gagal bila email sudah ada.
+
+**Konsekuensi:** Tidak ada kredensial default yang di-commit dan tidak ada akun otomatis saat seeding. Tidak ada reset password admin atau UI manajemen admin; variabel env harus ditangani hati-hati dan dihapus setelah bootstrap.
+
+## ADR-014 — Penamaan Domain Bahasa Indonesia
+
+**Keputusan:** Tabel, model, kolom, status, route, dan teks UI memakai Bahasa Indonesia (`pengguna`, `presensi`, `cuti`, `skors`, `hari_kerja`); istilah teknis framework tetap Bahasa Inggris.
+
+**Konsekuensi:** Kode dekat dengan bahasa bisnis dan pengguna. Kontributor baru perlu konsisten; jangan mencampur `employee`/`attendance` untuk entitas domain yang sama tanpa alasan. Beberapa pesan default framework mungkin belum diterjemahkan karena tidak ada folder `lang/`.
+
+## ADR-015 — Zona Waktu Presensi Mengikuti Jadwal
+
+**Keputusan:** `PresensiController`, dashboard, dan monitoring menghitung tanggal/jam memakai `pengaturan_jam_kerja.zona_waktu` (fallback `config('app.timezone')`, default `Asia/Jakarta`).
+
+**Konsekuensi:** Jadwal dapat memakai WITA/WIT untuk presensi. Namun `SkorsService`, timestamp cuti, dan default rekam presensi masih memakai zona aplikasi, dan label `WIB` di modal presensi di-hardcode. Perlu konsistensi lebih lanjut (F1-01/F1-02 di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)); sampai diperbaiki, gunakan `Asia/Jakarta` untuk `APP_TIMEZONE` dan zona jadwal agar tidak terjadi pergeseran hari.
