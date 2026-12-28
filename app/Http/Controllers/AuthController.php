@@ -112,7 +112,23 @@ class AuthController extends Controller
             'captcha_id.uuid' => 'Captcha tidak valid. Silakan muat ulang captcha.',
         ]);
 
-        $captchaPayload = $request->session()->pull(self::CAPTCHA_SESSION_KEY.'.'.$credentials['captcha_id']);
+        $captchaKey = self::CAPTCHA_SESSION_KEY.'.'.$credentials['captcha_id'];
+        $captchaPayload = $request->session()->pull($captchaKey);
+        $captchaIsValid = $this->captchaMatches($captchaPayload, $credentials['captcha']);
+
+        // Diagnostic metadata only: never write the CAPTCHA code or user input to logs.
+        \Illuminate\Support\Facades\Log::info('CAPTCHA login verification', [
+            'session_fingerprint' => substr(hash('sha256', $request->session()->getId()), 0, 12),
+            'captcha_id' => $credentials['captcha_id'],
+            'payload_found' => is_array($captchaPayload),
+            'payload_has_required_fields' => is_array($captchaPayload)
+                && isset($captchaPayload['code'], $captchaPayload['expires_at']),
+            'payload_not_expired' => is_array($captchaPayload)
+                && isset($captchaPayload['expires_at'])
+                && now()->timestamp <= (int) $captchaPayload['expires_at'],
+            'input_length' => strlen(trim($credentials['captcha'])),
+            'captcha_matches' => $captchaIsValid,
+        ]);
 
         $key = Str::lower($credentials['email']).'|'.$request->ip();
 
@@ -126,7 +142,7 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
-        if (! $this->captchaMatches($captchaPayload, $credentials['captcha'])) {
+        if (! $captchaIsValid) {
             RateLimiter::hit($key, 60);
 
             return back()
