@@ -29,16 +29,31 @@ class AuthController extends Controller
     public function showCaptcha(Request $request, string $captchaId): Response
     {
         abort_unless(Str::isUuid($captchaId), 404);
-        $code = '';
+        $captchaKey = self::CAPTCHA_SESSION_KEY.'.'.$captchaId;
+        $captchaPayload = $request->session()->get($captchaKey);
 
-        for ($i = 0; $i < self::CAPTCHA_LENGTH; $i++) {
-            $code .= self::CAPTCHA_CHARACTERS[random_int(0, strlen(self::CAPTCHA_CHARACTERS) - 1)];
+        // A browser may request the same image more than once. Reuse the same
+        // code for this ID so the displayed image always matches the session.
+        if (
+            ! is_array($captchaPayload)
+            || ! isset($captchaPayload['code'], $captchaPayload['expires_at'])
+            || now()->timestamp > (int) $captchaPayload['expires_at']
+        ) {
+            $code = '';
+
+            for ($i = 0; $i < self::CAPTCHA_LENGTH; $i++) {
+                $code .= self::CAPTCHA_CHARACTERS[random_int(0, strlen(self::CAPTCHA_CHARACTERS) - 1)];
+            }
+
+            $captchaPayload = [
+                'code' => $code,
+                'expires_at' => now()->addSeconds(self::CAPTCHA_TTL_SECONDS)->timestamp,
+            ];
+
+            $request->session()->put($captchaKey, $captchaPayload);
         }
 
-        $request->session()->put(self::CAPTCHA_SESSION_KEY.'.'.$captchaId, [
-            'code' => $code,
-            'expires_at' => now()->addSeconds(self::CAPTCHA_TTL_SECONDS)->timestamp,
-        ]);
+        $code = (string) $captchaPayload['code'];
 
         // Safe diagnostic fingerprint: allows matching image generation to login input without logging the code.
         \Illuminate\Support\Facades\Log::info('CAPTCHA image generated', [
