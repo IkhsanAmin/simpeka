@@ -40,6 +40,12 @@ class AuthController extends Controller
             'expires_at' => now()->addSeconds(self::CAPTCHA_TTL_SECONDS)->timestamp,
         ]);
 
+        // Safe diagnostic fingerprint: allows matching image generation to login input without logging the code.
+        \\Illuminate\\Support\\Facades\\Log::info('CAPTCHA image generated', [
+            'captcha_id' => $captchaId,
+            'code_fingerprint' => substr(hash('sha256', strtoupper($code)), 0, 16),
+        ]);
+
         $width = 170;
         $height = 52;
         $image = imagecreatetruecolor($width, $height);
@@ -127,6 +133,10 @@ class AuthController extends Controller
                 && isset($captchaPayload['expires_at'])
                 && now()->timestamp <= (int) $captchaPayload['expires_at'],
             'input_length' => strlen(trim($credentials['captcha'])),
+            'input_fingerprint' => substr(hash('sha256', strtoupper(trim($credentials['captcha']))), 0, 16),
+            'stored_code_fingerprint' => is_array($captchaPayload) && isset($captchaPayload['code'])
+                ? substr(hash('sha256', strtoupper((string) $captchaPayload['code'])), 0, 16)
+                : null,
             'captcha_matches' => $captchaIsValid,
         ]);
 
