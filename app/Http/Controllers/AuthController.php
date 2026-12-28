@@ -23,18 +23,19 @@ class AuthController extends Controller
 
     public function showLogin()
     {
-        return view('auth.login');
+        return view('auth.login', ['captchaId' => (string) Str::uuid()]);
     }
 
-    public function showCaptcha(Request $request): Response
+    public function showCaptcha(Request $request, string $captchaId): Response
     {
+        abort_unless(Str::isUuid($captchaId), 404);
         $code = '';
 
         for ($i = 0; $i < self::CAPTCHA_LENGTH; $i++) {
             $code .= self::CAPTCHA_CHARACTERS[random_int(0, strlen(self::CAPTCHA_CHARACTERS) - 1)];
         }
 
-        $request->session()->put(self::CAPTCHA_SESSION_KEY, [
+        $request->session()->put(self::CAPTCHA_SESSION_KEY.'.'.$captchaId, [
             'code' => $code,
             'expires_at' => now()->addSeconds(self::CAPTCHA_TTL_SECONDS)->timestamp,
         ]);
@@ -95,12 +96,11 @@ class AuthController extends Controller
         // meskipun scheduler server belum berjalan.
         $skorsService->aktifkanSkorsSelesai();
 
-        $captchaPayload = $request->session()->pull(self::CAPTCHA_SESSION_KEY);
-
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
             'captcha' => ['required', 'string', 'max:10'],
+            'captcha_id' => ['required', 'uuid'],
         ], [
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
@@ -108,7 +108,11 @@ class AuthController extends Controller
             'captcha.required' => 'Captcha wajib diisi.',
             'captcha.string' => 'Captcha tidak valid.',
             'captcha.max' => 'Captcha tidak valid.',
+            'captcha_id.required' => 'Captcha tidak valid. Silakan muat ulang captcha.',
+            'captcha_id.uuid' => 'Captcha tidak valid. Silakan muat ulang captcha.',
         ]);
+
+        $captchaPayload = $request->session()->pull(self::CAPTCHA_SESSION_KEY.'.'.$credentials['captcha_id']);
 
         $key = Str::lower($credentials['email']).'|'.$request->ip();
 
