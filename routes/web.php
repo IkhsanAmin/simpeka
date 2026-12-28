@@ -17,7 +17,7 @@ Route::get('/', fn () => redirect()->route('login'));
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::get('/captcha', [AuthController::class, 'showCaptcha'])->name('captcha.show');
+    Route::get('/captcha/{captchaId}', [AuthController::class, 'showCaptcha'])->name('captcha.show');
     Route::post('/login', [AuthController::class, 'login'])->name('login.process');
 });
 
