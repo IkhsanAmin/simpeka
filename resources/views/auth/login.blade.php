@@ -215,6 +215,7 @@
 
         <form method="POST" action="{{ route('login.process') }}">
             @csrf
+            <input type="hidden" id="captcha-id" name="captcha_id" value="{{ $captchaId }}">
 
             <label for="email">Email</label>
             <input
@@ -250,7 +251,7 @@
                 <img
                     id="captcha-image"
                     class="captcha-image"
-                    src="{{ route('captcha.show') }}"
+                    src="{{ route('captcha.show', ['captchaId' => $captchaId]) }}"
                     alt="Kode captcha"
                     width="170"
                     height="52"
@@ -286,10 +287,13 @@
         const captchaImage = document.getElementById('captcha-image');
         const captchaInput = document.getElementById('captcha');
         const captchaRefresh = document.getElementById('captcha-refresh');
-        const captchaUrl = @json(route('captcha.show'));
+        const captchaUrl = @json(url('/captcha'));
+        const captchaIdInput = document.getElementById('captcha-id');
 
         captchaRefresh.addEventListener('click', function () {
-            captchaImage.src = captchaUrl + '?t=' + Date.now();
+            const nextCaptchaId = crypto.randomUUID();
+            captchaIdInput.value = nextCaptchaId;
+            captchaImage.src = captchaUrl + '/' + encodeURIComponent(nextCaptchaId) + '?t=' + Date.now();
             captchaInput.value = '';
             captchaInput.focus();
         });
