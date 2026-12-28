@@ -56,6 +56,9 @@ class KaryawanAccountDeactivationTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Perempuan',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
                 'tanggal_mulai_skors' => '2026-12-20',

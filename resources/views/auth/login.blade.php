@@ -83,6 +83,58 @@
             font-size: 12px;
         }
 
+        .captcha-box {
+            display: flex;
+            align-items: stretch;
+            gap: 8px;
+        }
+
+        .captcha-image {
+            display: block;
+            width: 170px;
+            height: 52px;
+            border: 1px solid #dbe2ec;
+            border-radius: 7px;
+            background: #f1f5f9;
+        }
+
+        .captcha-refresh {
+            flex: 1;
+            min-width: 0;
+            padding: 8px;
+            border: 1px solid #dbe2ec;
+            border-radius: 7px;
+            background: #f8fafc;
+            color: #334155;
+            font: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.3;
+            cursor: pointer;
+        }
+
+        .captcha-refresh:hover {
+            border-color: #93c5fd;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .captcha-refresh:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+
+        .captcha-input {
+            margin-top: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .captcha-input::placeholder {
+            letter-spacing: normal;
+            text-transform: none;
+        }
+
         .button {
             width: 100%;
             margin-top: 25px;
@@ -193,6 +245,35 @@
                 <div class="error">{{ $message }}</div>
             @enderror
 
+            <label for="captcha">Captcha</label>
+            <div class="captcha-box">
+                <img
+                    id="captcha-image"
+                    class="captcha-image"
+                    src="{{ route('captcha.show') }}"
+                    alt="Kode captcha"
+                    width="170"
+                    height="52"
+                >
+                <button type="button" id="captcha-refresh" class="captcha-refresh">Muat ulang captcha</button>
+            </div>
+            <input
+                type="text"
+                id="captcha"
+                name="captcha"
+                class="captcha-input"
+                placeholder="Masukkan kode captcha"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                maxlength="6"
+                required
+            >
+
+            @error('captcha')
+                <div class="error">{{ $message }}</div>
+            @enderror
+
             <button type="submit" class="button">Masuk</button>
         </form>
 
@@ -200,5 +281,18 @@
             &copy; {{ date('Y') }} SIMPEKA
         </div>
     </main>
+
+    <script>
+        const captchaImage = document.getElementById('captcha-image');
+        const captchaInput = document.getElementById('captcha');
+        const captchaRefresh = document.getElementById('captcha-refresh');
+        const captchaUrl = @json(route('captcha.show'));
+
+        captchaRefresh.addEventListener('click', function () {
+            captchaImage.src = captchaUrl + '?t=' + Date.now();
+            captchaInput.value = '';
+            captchaInput.focus();
+        });
+    </script>
 </body>
 </html>

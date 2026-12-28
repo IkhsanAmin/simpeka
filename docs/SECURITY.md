@@ -11,17 +11,16 @@
 | Area | Implementasi |
 |---|---|
 | Password | Cast `hashed` (bcrypt, `BCRYPT_ROUNDS`); tidak ada password plaintext di kolom database |
-| Login gagal | Pesan generik `Email atau password tidak sesuai.`; rate limit 5 kegagalan/60 detik per `lower(email)|IP` |
+| Login gagal | Pesan generik `Email atau password tidak sesuai.`; rate limit 5 kegagalan/60 detik per `lower(email)|IP`; captcha login wajib sebelum pemeriksaan kredensial |
 | Session | Driver database; ID diregenerasi saat login; invalidasi + regenerasi token saat logout; cookie `HttpOnly` default Laravel |
 | Otorisasi | Middleware `role:admin` / `role:karyawan` di semua area; user nonaktif di-logout paksa |
-| Ownership | Query data karyawan untuk presensi/cuti memakai `auth()->id()`/`request->user()`; parameter `{karyawan}` dibatasi role `karyawan` |
 | CSRF | Middleware `web` + `@csrf` pada form; fetch presensi mengirim `X-CSRF-TOKEN` |
-| Validasi input | Validasi server-side untuk login, karyawan, pengaturan, presensi, cuti, filter, dan catatan verifikasi |
+| Validasi input | Validasi server-side untuk login (termasuk captcha), karyawan, pengaturan, presensi, cuti, filter, dan catatan verifikasi |
 | SQL | Eloquent/query builder dengan binding parameter; tidak ditemukan raw query yang menyisipkan input pengguna |
 | Output HTML | Blade `{{ }}` meng-escape data; JS modal escape input cuti sebelum `innerHTML` |
 | Presensi | Jarak Haversine dihitung di server terhadap koordinat kantor dan radius; aturan waktu, hari kerja, keterlambatan, dan batas pulang diperiksa server |
 | Konkurensi presensi | Unique (`pengguna_id`, `tanggal`) dan update bersyarat `whereNull('waktu_pulang')` |
-| Ekspor CSV | Prefix `'` untuk nilai yang diawali/didahului karakter formula spreadsheet; streaming + BOM |
+| Ekspor data | Prefix `'` untuk nilai yang diawali/didahului karakter formula spreadsheet (CSV & XLSX); streaming + BOM untuk CSV |
 | Secret repository | `.env` dan `database/*.sqlite` ada di `.gitignore`; `.env.example` berisi kosong untuk `APP_KEY` dan `SIMPEKA_ADMIN_*` |
 | Error disclosure | JSON exception hanya untuk `api/*` atau `expectsJson()`; production harus `APP_DEBUG=false` |
 
@@ -32,11 +31,11 @@
 | SEC-01 | Default production belum aman: `APP_DEBUG=true` di template lokal, `SESSION_ENCRYPT=false`, cookie `Secure` belum diaktifkan, status HTTPS tidak diatur aplikasi | Tinggi bila terbawa ke production | Perlu tindakan deployment | Stack trace/kebocoran data, session sniffing bila tanpa HTTPS; lihat [DEPLOYMENT.md](DEPLOYMENT.md) |
 | SEC-02 | Validasi lokasi GPS sepenuhnya bergantung pada koordinat yang dikirim browser; koordinat dapat dipalsukan | Sedang–Tinggi (integritas absensi) | Batasan desain | Server memeriksa radius, tetapi tidak membuktikan keberadaan fisik; gunakan sebagai deterrent, bukan bukti kuat |
 | SEC-03 | Tidak ada reset password mandiri, ganti password karyawan, atau pengelolaan admin di UI; pemulihan admin bergantung operator CLI/DB | Sedang (operasional) | Batasan fitur | Akun tidak dapat dipulihkan dengan aman tanpa proses manual; risiko password sharing/penyimpanan tidak aman |
-| SEC-04 | Perubahan password oleh admin tidak menginvalidasi session pengguna yang masih aktif | Sedang | Terkonfirmasi di kode | Session lama tetap valid sampai logout/kedaluwarsa selama akun masih `Aktif` |
+| SEC-04 | Perubahan password oleh admin tidak menginvalidasi session pengguna yang masih aktif | Sedang | Terkonfirmasi di kode | Session lama tetap valid sampai logout/kedaluwarsa atau pengguna mencoba mengakses route yang dicek middleware `EnsureRole` (mengulang query cek status) |
 | SEC-05 | Tidak ada header keamanan khusus (CSP, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors) di aplikasi/web server | Sedang (hardening) | Perlu konfigurasi server | Clickjacking, MIME sniffing, dan dampak XSS meningkat; CSP perlu menyesuaikan inline `onclick`/`onsubmit` dan CDN |
 | SEC-06 | Chart.js dimuat dari dua CDN (`cdn.jsdelivr.net`, fallback `unpkg.com`) tanpa integritas SRI; kebijakan pin versi: URL utama tanpa versi | Sedang (supply chain) | Terkonfirmasi | Jika CDN disusupi/diblokir, skrip pihak ketiga berjalan di origin aplikasi; fallback juga eksternal |
 | SEC-07 | `lockForUpdate()` tidak efektif di SQLite; pengajuan cuti hanya mengandalkan cek bentrok aplikasi tanpa constraint eksklusif DB | Sedang | Terkonfirmasi | Dua pengajuan paralel berpotensi sama-sama lolos; `Tidak Hadir` paralel mengandalkan unique index presensi (dapat memicu error 500, bukan pesan ramah) |
-| SEC-08 | Rate limit login per email+IP tidak membatasi brute force terdistribusi; tidak ada lockout akun/CAPTCHA/2FA | Sedang | Batasan desain | Penyerang dengan banyak IP/email dapat mencoba terus; password lemah berisiko |
+| SEC-08 | Rate limit login per email+IP tidak membatasi brute force terdistribusi; tidak ada lockout akun/2FA; namun sudah ditambahkan CAPTCHA internal | Sedang | Batasan desain | Penyerang dengan banyak IP/email dapat mencoba terus; CAPTCHA menurunkan risiko otomatisasi |
 | SEC-09 | `{!! $linkText !!}` di `admin/partials/section-heading.blade.php` tidak meng-escape; saat ini semua pemanggil mengirim literal statis | Rendah | Perlu disiplin | Jangan pernah mengirim input pengguna ke `linkText`; lebih aman ganti ke markup terstruktur/escape |
 | SEC-10 | `admin-karyawan.js` menyuntikkan HTML respons server via `innerHTML` | Rendah (bergantung escaping Blade) | Perlu disiplin | Semua data dinamis pada respons modal harus tetap memakai `{{ }}`; jangan menambah `{!! !!}` untuk data pengguna |
 | SEC-11 | Zona waktu skors/laporan tidak konsisten dengan zona jadwal | Rendah–Sedang (logika) | Terkonfirmasi | Dampak pada waktu aktivasi/isolasi tanggal, bukan kebocoran data; lihat [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |

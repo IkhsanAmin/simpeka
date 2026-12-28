@@ -29,7 +29,7 @@ class AuthenticationTest extends TestCase
 
         $sessionIdBeforeLogin = session()->getId();
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => $employee->email,
             'password' => 'StrongPassword123!',
         ])->assertRedirect(route('karyawan.dashboard'));
@@ -46,7 +46,7 @@ class AuthenticationTest extends TestCase
             'status_akun' => 'Aktif',
         ]);
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => $admin->email,
             'password' => 'StrongPassword123!',
         ])->assertRedirect(route('admin.dashboard'));
@@ -62,7 +62,7 @@ class AuthenticationTest extends TestCase
             'status_akun' => 'Nonaktif',
         ]);
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => 'inactive@example.test',
             'password' => 'StrongPassword123!',
         ])->assertSessionHasErrors('email');
@@ -137,7 +137,7 @@ class AuthenticationTest extends TestCase
             'status_akun' => 'Aktif',
         ]);
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => $employee->email,
             'password' => 'StrongPassword123!',
         ])->assertRedirect(route('karyawan.dashboard'));
@@ -155,13 +155,13 @@ class AuthenticationTest extends TestCase
         ]);
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->post(route('login.process'), [
+            $this->postLogin([
                 'email' => $employee->email,
                 'password' => 'WrongPassword123!',
             ])->assertSessionHasErrors('email');
         }
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => $employee->email,
             'password' => 'StrongPassword123!',
         ])->assertSessionHasErrors('email');
@@ -170,7 +170,7 @@ class AuthenticationTest extends TestCase
 
         $this->travel(61)->seconds();
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => $employee->email,
             'password' => 'StrongPassword123!',
         ])->assertRedirect(route('karyawan.dashboard'));

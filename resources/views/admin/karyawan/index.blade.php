@@ -28,21 +28,20 @@
         <div class="employee-list-heading"><div><h2>Daftar Karyawan</h2><p>{{ $totalKaryawan }} karyawan terdaftar · {{ $karyawanAktif }} aktif · {{ $karyawanNonaktif }} nonaktif</p></div></div>
         <div class="employee-table-wrap">
             <table class="employee-table">
-                <thead><tr><th>Nama</th><th>Email / Identitas</th><th>Jabatan</th><th>No. Telepon</th><th>Peran</th><th>Status Akun</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Nama</th><th>Email / Identitas</th><th>Jabatan</th><th>Peran</th><th>Status Akun</th><th>Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($karyawan as $item)
                         <tr>
                             <td class="employee-name">{{ $item->nama }}</td>
                             <td><div>{{ $item->email }}</div><small class="employee-id">KRY-{{ str_pad($item->id, 3, '0', STR_PAD_LEFT) }}</small></td>
                             <td>{{ $item->jabatan ?: '—' }}</td>
-                            <td>@if ($item->no_telp)<a class="employee-phone" href="tel:{{ preg_replace('/[^0-9+]/', '', $item->no_telp) }}">{{ $item->no_telp }}</a>@else<span class="employee-muted">—</span>@endif</td>
                             <td><span class="employee-role">{{ ucfirst($item->role) }}</span></td>
                             <td><span class="employee-status employee-status-{{ $item->status_akun === 'Aktif' ? 'success' : 'inactive' }}">{{ $item->status_akun }}</span></td>
                             <td><div class="employee-row-actions"><button type="button" class="employee-detail-link" data-employee-modal-url="{{ route('admin.karyawan.show', $item->id) }}" data-modal-title="Detail Karyawan">Detail</button><button type="button" class="employee-edit-link" data-employee-modal-url="{{ route('admin.karyawan.edit', $item->id) }}" data-modal-title="Ubah Karyawan">Ubah</button></div></td>
                         </tr>
                     @empty
                         @include('admin.partials.table-empty-row', [
-                            'colspan' => 7,
+                            'colspan' => 6,
                             'class' => 'employee-empty',
                             'message' => $search !== '' || $statusAkun
                                 ? 'Tidak ada karyawan yang sesuai dengan pencarian.'

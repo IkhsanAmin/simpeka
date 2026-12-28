@@ -15,8 +15,8 @@ Semua route web berada di middleware group `web` milik Laravel (session, cookie,
 
 | Kategori | Prefix | Konsumen | Format respons |
 |---|---|---|---|
-| Autentikasi | `/login`, `/logout` | Form browser | Redirect HTML |
-| Halaman admin | `/admin/*` | Browser admin | HTML; CSV untuk export |
+| Autentikasi | `/login`, `/logout`, `/captcha` | Form browser | Redirect HTML; PNG untuk captcha |
+| Halaman admin | `/admin/*` | Browser admin | HTML; CSV/XLSX untuk export |
 | Halaman karyawan | `/karyawan/*` | Browser karyawan | HTML |
 | JSON presensi | `/karyawan/presensi/masuk`, `/pulang` | `public/js/karyawan-dashboard.js` | JSON |
 | Health check | `/up` | Infrastruktur | Route bawaan Laravel |
@@ -169,7 +169,8 @@ Semua route di bawah group `web` kecuali disebut lain. Nama route mengikuti `->n
 |---|---|---|---|---|
 | GET | `/` | — | Publik | Redirect ke `login` |
 | GET | `/login` | `login` | Guest | HTML form login |
-| POST | `/login` | `login.process` | Guest | Redirect dashboard sesuai role, atau kembali dengan error |
+| GET | `/captcha` | `captcha.show` | Guest | PNG image |
+| POST | `/login` | `login.process` | Guest | Redirect dashboard sesuai role, atau kembali dengan error (validasi captcha sebelum kredensial) |
 | POST | `/logout` | `logout` | Auth | Redirect ke login |
 | GET | `/up` | — | Publik | Health check bawaan framework |
 
@@ -261,27 +262,36 @@ Jendela operasional `[jam_masuk, jam_pulang + batas_presensi_pulang_menit)` shif
 
 Filter tidak valid pada halaman laporan mengembalikan error validasi (redirect back dengan error atau 422 untuk request JSON).
 
-## 6. Endpoint Ekspor CSV
+## 6. Endpoint Ekspor (CSV & XLSX)
 
-| Endpoint | Filter | Nama file | Kolom (urutan) |
+| Endpoint | Format | Filter | Nama file |
 |---|---|---|---|
-| `GET /admin/laporan/export` | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id`, `shift` | `laporan-presensi-YYYYMMDD-HHMMSS.csv` | Tanggal, Nama Karyawan, Email, Shift, Jam Masuk, Jam Pulang, Status Kehadiran, Menit Terlambat, Diverifikasi Oleh, Waktu Verifikasi, Catatan Verifikasi |
-| `GET /admin/laporan/cuti/export` | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id`, `status` | `laporan-cuti-YYYYMMDD-HHMMSS.csv` | Tanggal Pengajuan, Nama Karyawan, Email, Tanggal Mulai, Tanggal Selesai, Alasan, Status, Catatan Admin |
+| `GET /admin/laporan/export` | CSV | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id`, `shift` | `laporan-presensi-YYYYMMDD-HHMMSS.csv` |
+| `GET /admin/laporan/export-xlsx` | XLSX | s.d.a | `laporan-presensi-YYYYMMDD-HHMMSS.xlsx` |
+| `GET /admin/laporan/cuti/export` | CSV | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id`, `status` | `laporan-cuti-YYYYMMDD-HHMMSS.csv` |
+| `GET /admin/laporan/cuti/export-xlsx` | XLSX | s.d.a | `laporan-cuti-YYYYMMDD-HHMMSS.xlsx` |
 
-Karakteristik teknis (`App\Http\Controllers\Admin\LaporanController`):
+**Karakteristik teknis (`App\Http\Controllers\Admin\LaporanController`):**
 
-- Respons `StreamedResponse`, `Content-Type: text/csv; charset=UTF-8`, diunduh sebagai attachment.
-- BOM UTF-8 (`EF BB BF`) di awal file; delimiter titik koma (`;`).
+- **CSV**: Respons `StreamedResponse`, `Content-Type: text/csv; charset=UTF-8`, BOM UTF-8, delimiter titik koma (`;`).
+- **XLSX**: Format OpenXML standar (SpreadsheetML) menggunakan PHP native `ZipArchive`. Respons `BinaryFileResponse`, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
 - Data diambil per chunk 500 baris.
-- Format tanggal di CSV `d-m-Y`; waktu `H:i:s` atau `d-m-Y H:i:s`; kolom Shift berisi `Pagi`, `Malam`, atau `Tanpa shift` untuk record `Tidak Hadir`.
-- Nilai teks yang berpotensi menjadi formula spreadsheet (diawali `=`, `+`, `-`, `@`, atau whitespace/kontrol di depannya, serta tab/CR/LF) diberi prefix apostrof `'`.
-- Hanya admin yang dapat mengakses (middleware `role:admin`).
+- Formula injection protection: Nilai teks yang diawali `=`, `+`, `-`, atau `@` diberi prefix apostrof `'`.
+- Akses dibatasi untuk admin (middleware `role:admin`).
+
+### 6.1 Kolom Ekspor Laporan
+
+**Laporan Presensi (CSV & XLSX):**
+Tanggal, Nama Karyawan, Email, Shift, Jam Masuk, Jam Pulang, Status Kehadiran, Menit Terlambat, Diverifikasi Oleh, Waktu Verifikasi, Catatan Verifikasi.
+
+**Laporan Cuti (CSV & XLSX):**
+Tanggal Pengajuan, Nama Karyawan, Email, Tanggal Mulai, Tanggal Selesai, Alasan, Status, Catatan Admin.
 
 ## 7. Yang Tidak Tersedia
 
 - Tidak ada API publik untuk mobile app/pihak ketiga, API key, OAuth, Sanctum/Passport, atau JWT.
 - Tidak ada endpoint registrasi, lupa/reset password, ganti password mandiri, atau manajemen admin.
-- Tidak ada webhook, notifikasi, upload file, atau endpoint PDF/XLSX.
+- Tidak ada webhook, notifikasi, upload file, atau endpoint PDF.
 - Tidak ada header CORS khusus; aplikasi dirancang same-origin.
 - Tidak ada dokumentasi Postman/OpenAPI.
 

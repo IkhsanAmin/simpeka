@@ -46,7 +46,13 @@
             <div class="report-actions">
                 <button type="submit" class="report-button">Terapkan</button>
                 <a class="report-reset" href="{{ route('admin.laporan.cuti') }}">Reset</a>
-                <a class="report-button report-export report-export-leave" href="{{ route('admin.laporan.cuti.export', request()->query()) }}">Unduh CSV</a>
+                <div class="report-export-dropdown">
+                    <button type="button" class="report-button report-export report-export-leave" id="export-leave-btn">Unduh Laporan</button>
+                    <div class="report-export-menu" id="export-leave-menu">
+                        <a href="{{ route('admin.laporan.cuti.export', request()->query()) }}">Unduh CSV</a>
+                        <a href="{{ route('admin.laporan.cuti.export.xlsx', request()->query()) }}">Unduh Excel (.xlsx)</a>
+                    </div>
+                </div>
             </div>
         </form>
         @include('admin.partials.flash-alerts', ['errorClass' => 'report-error', 'errorMode' => 'first'])
@@ -83,5 +89,23 @@
         </div>
         @include('admin.partials.pagination', ['paginator' => $cuti, 'class' => 'report-pagination'])
     </section>
+
+    <script>
+        const exportBtn = document.getElementById('export-leave-btn');
+        const exportMenu = document.getElementById('export-leave-menu');
+        
+        exportBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            exportMenu.classList.toggle('active');
+        });
+        
+        document.addEventListener('click', function() {
+            exportMenu.classList.remove('active');
+        });
+        
+        exportMenu.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+    </script>
 @endsection
 

@@ -20,6 +20,25 @@
             </div>
             <div class="employee-edit-grid employee-edit-field">
                 <div class="employee-edit-field">
+                    <label for="nik">NIK</label>
+                    <input type="text" id="nik" name="nik" value="{{ old('nik', $karyawan->nik) }}" required inputmode="numeric" pattern="[0-9]{16}" maxlength="16" placeholder="Masukkan 16 digit NIK">
+                </div>
+                <div class="employee-edit-field">
+                    <label for="jenis_kelamin">Jenis Kelamin</label>
+                    <select id="jenis_kelamin" name="jenis_kelamin" required>
+                        <option value="" disabled @selected(! in_array(old('jenis_kelamin', $karyawan->jenis_kelamin), ['Laki-laki', 'Perempuan'], true))>Pilih jenis kelamin</option>
+                        @foreach (['Laki-laki', 'Perempuan'] as $jenisKelamin)
+                            <option value="{{ $jenisKelamin }}" @selected(old('jenis_kelamin', $karyawan->jenis_kelamin) === $jenisKelamin)>{{ $jenisKelamin }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="employee-edit-field">
+                <label for="alamat">Alamat Tempat Tinggal</label>
+                <textarea id="alamat" name="alamat" rows="3" required maxlength="500" placeholder="Masukkan alamat tempat tinggal">{{ old('alamat', $karyawan->alamat) }}</textarea>
+            </div>
+            <div class="employee-edit-grid employee-edit-field">
+                <div class="employee-edit-field">
                     <label for="jabatan">Jabatan</label>
                     <input type="text" id="jabatan" name="jabatan" value="{{ old('jabatan', $karyawan->jabatan) }}" maxlength="100" placeholder="Contoh: Staf Administrasi">
                 </div>

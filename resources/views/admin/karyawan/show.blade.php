@@ -13,7 +13,7 @@
             <div>
                 <h3 class="employee-detail-name">{{ $karyawan->nama }}</h3>
                 <div class="employee-detail-muted">{{ $karyawan->email }}</div>
-                <div class="employee-detail-subtitle">{{ $karyawan->jabatan ?: "Jabatan belum diisi" }} · {{ $karyawan->no_telp ?: "Nomor telepon belum diisi" }}</div>
+                <div class="employee-detail-subtitle">{{ $karyawan->jabatan ?: "Jabatan belum diisi" }}</div>
             </div>
             <div class="employee-detail-actions">
                 @if (request()->boolean('modal'))
@@ -28,7 +28,6 @@
 
         <div class="employee-detail-stats">
             <div class="employee-detail-stat"><small>Jabatan</small><strong>{{ $karyawan->jabatan ?: "Belum diisi" }}</strong></div>
-            <div class="employee-detail-stat"><small>Nomor Telepon</small><strong>{{ $karyawan->no_telp ?: "Belum diisi" }}</strong></div>
             <div class="employee-detail-stat"><small>Peran</small><strong>{{ ucfirst($karyawan->role) }}</strong></div>
             <div class="employee-detail-stat"><small>Status Kepegawaian</small><strong>{{ $karyawan->status_kepegawaian ?? 'Aktif' }}</strong></div>
             <div class="employee-detail-stat"><small>Status Akun</small><strong>{{ $karyawan->status_akun }}</strong></div>
@@ -37,6 +36,21 @@
             @if ($karyawan->tanggal_keluar)
                 <div class="employee-detail-stat"><small>Tanggal Keluar</small><strong>{{ $karyawan->tanggal_keluar->format('d M Y') }}</strong></div>
             @endif
+        </div>
+    </section>
+
+    <section class="panel employee-detail-panel employee-biodata-panel">
+        <div class="employee-history-section-heading">
+            <div>
+                <h3 class="employee-history-title">Biodata Karyawan</h3>
+                <p class="employee-history-description">Informasi pribadi sensitif hanya ditampilkan di halaman detail karyawan.</p>
+            </div>
+        </div>
+        <div class="employee-detail-stats employee-biodata-grid">
+            <div class="employee-detail-stat"><small>NIK</small><strong>{{ $karyawan->nik ?: 'Belum diisi' }}</strong></div>
+            <div class="employee-detail-stat"><small>Jenis Kelamin</small><strong>{{ $karyawan->jenis_kelamin ?: 'Belum diisi' }}</strong></div>
+            <div class="employee-detail-stat"><small>Nomor Telepon</small><strong>{{ $karyawan->no_telp ?: 'Belum diisi' }}</strong></div>
+            <div class="employee-detail-stat employee-biodata-address"><small>Alamat Tempat Tinggal</small><strong class="employee-biodata-value">{{ $karyawan->alamat ?: 'Belum diisi' }}</strong></div>
         </div>
     </section>
 

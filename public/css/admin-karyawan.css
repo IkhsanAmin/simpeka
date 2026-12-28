@@ -32,8 +32,10 @@
         .employee-modal-close{width:34px;height:34px;border:0;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:25px;line-height:1;cursor:pointer}
         .employee-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.employee-input-group{display:grid;align-content:start;gap:8px;min-width:0}
         .employee-input-group>span{font-size:13px;font-weight:600;color:#334155}.employee-input-group b{color:#dc2626}
-        .employee-input-group input{box-sizing:border-box;width:100%;height:43px;padding:0 12px;border:1px solid #dbe2ea;border-radius:8px;background:#fff;color:#1e293b;font:inherit;font-size:13px}
-        .employee-input-group input:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 3px #dbeafe}.employee-input-group input:disabled{background:#f8fafc;color:#64748b}
+        .employee-input-group input,.employee-input-group select,.employee-input-group textarea{box-sizing:border-box;width:100%;padding:0 12px;border:1px solid #dbe2ea;border-radius:8px;background:#fff;color:#1e293b;font:inherit;font-size:13px}
+        .employee-input-group input,.employee-input-group select{height:43px}.employee-input-group textarea{min-height:90px;padding:10px 12px;resize:vertical}
+        .employee-input-group input:focus,.employee-input-group select:focus,.employee-input-group textarea:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 3px #dbeafe}.employee-input-group input:disabled,.employee-input-group select:disabled,.employee-input-group textarea:disabled{background:#f8fafc;color:#64748b}
+        .employee-input-group-full{grid-column:1/-1}
         .employee-input-group small{font-size:11px;line-height:1.5;color:#94a3b8}.employee-form-alert{padding:12px 14px;margin-bottom:18px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:13px}.employee-form-alert ul{margin:7px 0 0;padding-left:20px}
         .employee-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:25px;padding-top:18px;border-top:1px solid #eef2f6}body.employee-modal-open{overflow:hidden}
         @media(max-width:900px){.employee-filters{grid-template-columns:1fr 1fr}.employee-search-field{grid-column:1/-1}.employee-filter-actions{grid-column:1/-1}}
@@ -73,6 +75,8 @@
 .employee-detail-stat{padding:14px;background:#f8fafc;border-radius:8px;min-width:0}
 .employee-detail-stat small,.employee-detail-suspension-dates small{display:block;margin-bottom:6px;color:#64748b}
 .employee-detail-stat strong,.employee-detail-suspension-dates strong{color:#1e293b;overflow-wrap:anywhere}
+.employee-biodata-address{grid-column:1/-1}
+.employee-detail-stat .employee-biodata-value{display:block;white-space:pre-line}
 .employee-history-title{margin:0 0 5px;color:#1e293b;font-size:17px}
 .employee-history-description{margin:0 0 18px;color:#64748b;font-size:14px}
 .employee-history-card{padding:14px;border:1px solid #e2e8f0;border-radius:9px;margin-bottom:10px}

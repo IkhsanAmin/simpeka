@@ -114,6 +114,15 @@ class LaporanPresensiTest extends TestCase
         $this->assertStringNotContainsString($other->nama, $content);
     }
 
+    public function test_admin_can_export_attendance_as_xlsx(): void
+    {
+        $admin = Pengguna::factory()->admin()->create();
+        $this->actingAs($admin)
+            ->get(route('admin.laporan.export.xlsx'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
     public function test_attendance_export_escapes_formula_like_verification_notes(): void
     {
         $admin = Pengguna::factory()->admin()->create();

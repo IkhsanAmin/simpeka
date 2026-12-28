@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pengguna;
 use App\Services\SkorsService;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -12,9 +13,80 @@ use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public const CAPTCHA_SESSION_KEY = 'login_captcha';
+
+    private const CAPTCHA_TTL_SECONDS = 300;
+
+    private const CAPTCHA_LENGTH = 6;
+
+    private const CAPTCHA_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
     public function showLogin()
     {
         return view('auth.login');
+    }
+
+    public function showCaptcha(Request $request): Response
+    {
+        $code = '';
+
+        for ($i = 0; $i < self::CAPTCHA_LENGTH; $i++) {
+            $code .= self::CAPTCHA_CHARACTERS[random_int(0, strlen(self::CAPTCHA_CHARACTERS) - 1)];
+        }
+
+        $request->session()->put(self::CAPTCHA_SESSION_KEY, [
+            'code' => $code,
+            'expires_at' => now()->addSeconds(self::CAPTCHA_TTL_SECONDS)->timestamp,
+        ]);
+
+        $width = 170;
+        $height = 52;
+        $image = imagecreatetruecolor($width, $height);
+
+        $background = imagecolorallocate($image, 241, 245, 249);
+        imagefill($image, 0, 0, $background);
+
+        for ($i = 0; $i < 6; $i++) {
+            $lineColor = imagecolorallocate($image, random_int(150, 205), random_int(165, 215), random_int(180, 225));
+            imageline(
+                $image,
+                random_int(0, $width),
+                random_int(0, $height),
+                random_int(0, $width),
+                random_int(0, $height),
+                $lineColor
+            );
+        }
+
+        for ($i = 0; $i < 150; $i++) {
+            $dotColor = imagecolorallocate($image, random_int(120, 200), random_int(130, 200), random_int(150, 220));
+            imagesetpixel($image, random_int(0, $width - 1), random_int(0, $height - 1), $dotColor);
+        }
+
+        $font = 5;
+        $characterWidth = imagefontwidth($font);
+        $spacing = 8;
+        $totalWidth = self::CAPTCHA_LENGTH * $characterWidth + (self::CAPTCHA_LENGTH - 1) * $spacing;
+        $startX = (int) (($width - $totalWidth) / 2);
+
+        for ($i = 0; $i < self::CAPTCHA_LENGTH; $i++) {
+            $textColor = imagecolorallocate($image, random_int(25, 70), random_int(45, 90), random_int(100, 170));
+            $x = $startX + $i * ($characterWidth + $spacing) + random_int(-2, 2);
+            $y = random_int(10, 24);
+            imagestring($image, $font, $x, $y, $code[$i], $textColor);
+        }
+
+        ob_start();
+        imagepng($image);
+        $imageData = (string) ob_get_clean();
+        imagedestroy($image);
+
+        return response($imageData, 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
     }
 
     public function login(Request $request, SkorsService $skorsService)
@@ -23,13 +95,19 @@ class AuthController extends Controller
         // meskipun scheduler server belum berjalan.
         $skorsService->aktifkanSkorsSelesai();
 
+        $captchaPayload = $request->session()->pull(self::CAPTCHA_SESSION_KEY);
+
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'captcha' => ['required', 'string', 'max:10'],
         ], [
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'password.required' => 'Password wajib diisi.',
+            'captcha.required' => 'Captcha wajib diisi.',
+            'captcha.string' => 'Captcha tidak valid.',
+            'captcha.max' => 'Captcha tidak valid.',
         ]);
 
         $key = Str::lower($credentials['email']).'|'.$request->ip();
@@ -40,6 +118,16 @@ class AuthController extends Controller
             return back()
                 ->withErrors([
                     'email' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik.",
+                ])
+                ->onlyInput('email');
+        }
+
+        if (! $this->captchaMatches($captchaPayload, $credentials['captcha'])) {
+            RateLimiter::hit($key, 60);
+
+            return back()
+                ->withErrors([
+                    'captcha' => 'Captcha tidak sesuai atau sudah kedaluwarsa. Silakan muat ulang captcha.',
                 ])
                 ->onlyInput('email');
         }
@@ -92,5 +180,21 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    private function captchaMatches(mixed $payload, string $input): bool
+    {
+        if (! is_array($payload) || ! isset($payload['code'], $payload['expires_at'])) {
+            return false;
+        }
+
+        if (now()->timestamp > (int) $payload['expires_at']) {
+            return false;
+        }
+
+        return hash_equals(
+            strtoupper((string) $payload['code']),
+            strtoupper(trim($input))
+        );
     }
 }

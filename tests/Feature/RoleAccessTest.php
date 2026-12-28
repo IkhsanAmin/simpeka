@@ -145,6 +145,9 @@ class RoleAccessTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'jabatan' => $employee->jabatan,
                 'no_telp' => $employee->no_telp,
                 'email' => $employee->email,
@@ -201,6 +204,9 @@ class RoleAccessTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.karyawan.store'), [
                 'nama' => 'Karyawan Baru',
+                'nik' => '3201010101010002',
+                'jenis_kelamin' => 'Perempuan',
+                'alamat' => 'Jl. Merdeka No. 2',
                 'jabatan' => 'Staff',
                 'no_telp' => '081234567890',
                 'email' => 'karyawan-baru@example.test',

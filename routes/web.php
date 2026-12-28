@@ -17,6 +17,7 @@ Route::get('/', fn () => redirect()->route('login'));
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::get('/captcha', [AuthController::class, 'showCaptcha'])->name('captcha.show');
     Route::post('/login', [AuthController::class, 'login'])->name('login.process');
 });
 
@@ -43,8 +44,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     Route::get('/laporan/export', [LaporanController::class, 'export'])->name('laporan.export');
+    Route::get('/laporan/export-xlsx', [LaporanController::class, 'exportXlsx'])->name('laporan.export.xlsx');
     Route::get('/laporan/cuti', [LaporanController::class, 'cuti'])->name('laporan.cuti');
     Route::get('/laporan/cuti/export', [LaporanController::class, 'exportCuti'])->name('laporan.cuti.export');
+    Route::get('/laporan/cuti/export-xlsx', [LaporanController::class, 'exportCutiXlsx'])->name('laporan.cuti.export.xlsx');
 
     Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
     Route::put('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');

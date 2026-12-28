@@ -10,7 +10,7 @@
 | Konfigurasi | `config/database.php` |
 | Foreign key | Aktif (`DB_FOREIGN_KEYS` default `true`) |
 | Charset aplikasi | UTF-8 |
-| Migrasi | 20 file, seluruhnya berstatus `Ran` di database lokal |
+| Migrasi | 21 file, seluruhnya berstatus `Ran` di database lokal |
 | Akses aplikasi | Eloquent ORM; query builder untuk transaksi/streaming |
 
 Database MySQL sudah tersedia definisinya di `config/database.php` tetapi belum dikonfigurasi/diuji. Rencana pemindahan ada di [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
@@ -40,6 +40,9 @@ Menyimpan akun admin dan karyawan sekaligus data kepegawaian. Model: `App\Models
 |---|---|---|---|---|
 | `id` | BIGINT auto-increment | No | — | Primary key |
 | `nama` | VARCHAR(100) | No | — | Nama lengkap |
+| `nik` | VARCHAR(16) | Yes | NULL | NIK 16 digit, **UNIQUE**, wajib diisi saat tambah/edit karyawan (nullable untuk data lama/admin) |
+| `jenis_kelamin` | VARCHAR(20) | Yes | NULL | Nilai: `Laki-laki` atau `Perempuan`, wajib diisi saat tambah/edit karyawan |
+| `alamat` | TEXT | Yes | NULL | Alamat tempat tinggal, maksimal 500 karakter, wajib diisi saat tambah/edit karyawan |
 | `jabatan` | VARCHAR(100) | Yes | NULL | Ditambahkan migration `000008` |
 | `email` | VARCHAR(150) | No | — | **UNIQUE**, dipakai untuk login |
 | `no_telp` | VARCHAR(20) | Yes | NULL | Ditambahkan migration `000008` |
@@ -54,8 +57,9 @@ Menyimpan akun admin dan karyawan sekaligus data kepegawaian. Model: `App\Models
 | `alasan_skors` | TEXT | Yes | NULL | Alasan skors |
 | `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | Audit waktu |
 
-- Index: `email` unique.
+- Index: `email` unique, `nik` unique.
 - Tidak ada soft delete; penonaktifan melalui `status_akun = Nonaktif`.
+- Biodata sensitif (`nik`, `jenis_kelamin`, `alamat`, `no_telp`) hanya ditampilkan di halaman detail karyawan, tidak di tabel daftar.
 - Relasi: `hasMany` ke `presensi`, `cuti`, `riwayat_skors`, `riwayat_status_kepegawaian`.
 
 ### 3.2 `pengaturan_jam_kerja`

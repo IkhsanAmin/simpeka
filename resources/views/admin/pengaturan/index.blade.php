@@ -92,6 +92,7 @@
             <label for="radius_meter">Radius presensi (meter)</label>
             <input id="radius_meter" name="radius_meter" type="number" min="10" max="1000" required
                    value="{{ old('radius_meter', $lokasi?->radius_meter ?? 100) }}"
+                   placeholder="Masukkan batas radius presensi (maksimal 1000 Meter)"
                    class="settings-input">
             <p class="muted settings-helper">Nilai awal yang disarankan: 100 meter.</p>
         </section>

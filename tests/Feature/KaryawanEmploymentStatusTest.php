@@ -23,6 +23,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Aktif',
                 'password' => 'NewPassword123!',
@@ -50,6 +53,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Aktif',
                 'password' => 'short',
@@ -72,6 +78,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Aktif',
                 'password' => '',
@@ -92,6 +101,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Resign',
                 'tanggal_keluar' => '2026-12-20',
@@ -121,6 +133,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_akun' => 'Aktif',
                 'status_kepegawaian' => 'Diberhentikan',
@@ -147,6 +162,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_akun' => 'Aktif',
                 'status_kepegawaian' => 'Aktif',
@@ -178,6 +196,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
                 'tanggal_mulai_skors' => '2026-12-20',
@@ -204,6 +225,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
             ])
@@ -231,7 +255,7 @@ class KaryawanEmploymentStatusTest extends TestCase
 
         $this->travelTo(Carbon::parse('2026-12-28 00:10:00'));
 
-        $this->post(route('login.process'), [
+        $this->postLogin([
             'email' => $employee->email,
             'password' => 'password123',
         ])->assertRedirect(route('karyawan.dashboard'));
@@ -386,6 +410,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.karyawan.store'), [
                 'nama' => 'Andi Pratama',
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'jabatan' => 'Staf Administrasi',
                 'no_telp' => '081234567890',
                 'email' => 'andi@example.test',
@@ -395,6 +422,9 @@ class KaryawanEmploymentStatusTest extends TestCase
 
         $this->assertDatabaseHas('pengguna', [
             'nama' => 'Andi Pratama',
+            'nik' => '3201010101010001',
+            'jenis_kelamin' => 'Laki-laki',
+            'alamat' => 'Jl. Merdeka No. 1',
             'jabatan' => 'Staf Administrasi',
             'no_telp' => '081234567890',
             'role' => 'karyawan',
@@ -446,6 +476,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $otherEmployee->email,
                 'status_kepegawaian' => 'Aktif',
             ])
@@ -472,6 +505,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => 'new.employee@example.test',
                 'status_kepegawaian' => 'Aktif',
             ])
@@ -499,6 +535,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Aktif',
             ])
@@ -523,6 +562,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'jabatan' => str_repeat('A', 101),
                 'no_telp' => str_repeat('1', 21),
@@ -549,6 +591,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'jabatan' => '',
                 'no_telp' => '',
@@ -572,6 +617,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
                 'tanggal_mulai_skors' => '2026-12-27',
@@ -610,6 +658,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
                 'tanggal_mulai_skors' => '2026-12-21',
@@ -655,6 +706,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Resign',
                 'tanggal_keluar' => '2026-12-20',
@@ -709,6 +763,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Diberhentikan',
                 'tanggal_keluar' => '2026-12-20',
@@ -763,6 +820,9 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Aktif',
             ])
@@ -805,6 +865,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
                 'tanggal_mulai_skors' => 'bukan-tanggal',
@@ -830,6 +893,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Skors',
                 'tanggal_mulai_skors' => '2026-12-20',
@@ -855,6 +921,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Resign',
                 'tanggal_keluar' => 'bukan-tanggal',
@@ -881,6 +950,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Resign',
                 'alasan_keluar' => 'Mengundurkan diri',
@@ -900,6 +972,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Diberhentikan',
                 'alasan_keluar' => 'Pelanggaran berat',
@@ -921,6 +996,9 @@ class KaryawanEmploymentStatusTest extends TestCase
             ->from(route('admin.karyawan.edit', $employee))
             ->put(route('admin.karyawan.update', $employee), [
                 'nama' => $employee->nama,
+                'nik' => '3201010101010001',
+                'jenis_kelamin' => 'Laki-laki',
+                'alamat' => 'Jl. Merdeka No. 1',
                 'email' => $employee->email,
                 'status_kepegawaian' => 'Resign',
                 'tanggal_keluar' => '2026-12-21',

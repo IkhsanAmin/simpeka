@@ -26,7 +26,7 @@ Dokumen ini memetakan fitur berdasarkan route, controller, view, dan test yang a
 | 18 | Verifikasi Lupa Presensi Pulang per shift | Admin | Tersedia, tercakup test | `MonitoringPresensiController@verifikasiLupaPulang`, `ShiftMonitoringTest` |
 | 19 | Rekam presensi dengan filter dan kolom shift | Admin | Tersedia, tercakup test | `Admin\RekamPresensiController`, `RekamPresensiTest` |
 | 20 | Laporan presensi (filter shift) & cuti | Admin | Tersedia, tercakup test | `Admin\LaporanController`, `LaporanPresensiTest` |
-| 21 | Ekspor CSV kompatibel Excel (termasuk filter & kolom shift) | Admin | Tersedia, tercakup test | `LaporanController@export`, `@exportCuti`, `LaporanPresensiTest` |
+| 21 | Ekspor CSV & Excel (.xlsx) untuk presensi dan cuti | Admin | Tersedia, tercakup test | `LaporanController@export`, `@exportXlsx`, `@exportCuti`, `@exportCutiXlsx`, `LaporanPresensiTest` |
 | 22 | Detail karyawan (semua riwayat) | Admin | Tersedia, tercakup test | `KaryawanController@show` |
 | 23 | Modal tambah/ubah/detail karyawan | Admin | Tersedia; belum ada test browser | `admin-karyawan.js`, view |
 | 24 | Pemeriksaan lokasi manual di halaman presensi | Karyawan | Tersedia; JS tidak diuji otomatis | `karyawan-dashboard.js` |
@@ -36,12 +36,16 @@ Dokumen ini memetakan fitur berdasarkan route, controller, view, dan test yang a
 | 28 | Tutup/buka kembali presensi hari ini | Admin | Tersedia, tercakup test | `HariLiburController@tutupHariIni`, `@bukaHariIni`, `HariLiburTest` |
 | 29 | Info shift berjalan/berikutnya di dashboard | Admin/Karyawan | Tersedia, tercakup test | `DashboardController`, `ShiftMonitoringTest` |
 | 30 | Banner hari libur & penolakan presensi pada libur | Admin/Karyawan | Tersedia, tercakup test | `DashboardController`, `PresensiController`, `HariLiburTest` |
+| 31 | Biodata karyawan (NIK, Jenis Kelamin, Alamat) | Admin | Tersedia, tercakup test | `KaryawanController`, `KaryawanEmploymentStatusTest` |
+| 32 | Captcha gambar internal pada login | Semua | Tersedia, tercakup test | `AuthController@showCaptcha`, `AuthenticationTest` |
+| 33 | Placeholder radius presensi | Admin | Tersedia | `resources/views/admin/pengaturan/index.blade.php` |
 
 ## 2. Detail Fitur dan Alur
 
 ### 2.1 Autentikasi
 
-- **Login** (`GET /login`, `POST /login`): email + password, validasi format, rate limit 5 percobaan gagal per 60 detik per kombinasi email+IP, pengecekan `status_akun = Aktif`, role harus `admin`/`karyawan`, regenerasi session.
+- **Login** (`GET /login`, `POST /login`): email + password, captcha gambar internal (6 karakter alfanumerik, session TTL 300 detik, single-use, case-insensitive), validasi format, rate limit 5 percobaan gagal per 60 detik per kombinasi email+IP, pengecekan `status_akun = Aktif`, role harus `admin`/`karyawan`, regenerasi session.
+- **Captcha** (`GET /captcha`): Menghasilkan gambar PNG captcha dengan PHP GD (170×52px, 6 karakter acak, noise dan garis), kode disimpan di session dengan batas waktu 5 menit.
 - **Logout** (`POST /logout`): invalidasi session dan regenerasi token CSRF; hanya untuk user terautentikasi.
 - **Tidak tersedia:** registrasi mandiri, lupa password, verifikasi email, 2FA.
 - Hak akses: guest hanya login; user terautentikasi sesuai role.
@@ -67,10 +71,10 @@ Dokumen ini memetakan fitur berdasarkan route, controller, view, dan test yang a
 
 ### 2.3 Manajemen Karyawan (Admin)
 
-- **Daftar** (`GET /admin/karyawan`): pencarian `search` pada `nama`, `email`, `jabatan`, `no_telp`; filter `status_akun` (Aktif/Nonaktif) di form; controller juga menerima filter `status_kepegawaian` (5 nilai) melalui query string meskipun belum ada kontrol di form; pagination 10; ringkasan total/aktif/nonaktif.
-- **Tambah** (`GET /admin/karyawan/create`, `POST /admin/karyawan`): modal di halaman index atau halaman terpisah; field nama, jabatan, no_telp, email, password (min 8). Role dipaksa `karyawan`, `status_akun = Aktif`, `status_kepegawaian = Aktif`; dibuat riwayat status awal "Akun karyawan dibuat."
-- **Detail** (`GET /admin/karyawan/{id}`): data singkat, jumlah presensi/cuti, riwayat status kepegawaian, 30 presensi terbaru, 30 cuti terbaru, seluruh riwayat skors; dibuka sebagai modal lewat `?modal=1` atau halaman penuh.
-- **Ubah** (`GET /admin/karyawan/{id}/edit`, `PUT /admin/karyawan/{id}`): nama, jabatan, no_telp, email unik, status kepegawaian (+ field kondisional), password opsional min 8. Role tidak dapat diubah dari form; `status_akun` diturunkan otomatis: `Aktif` hanya jika status kepegawaian `Aktif`.
+- **Daftar** (`GET /admin/karyawan`): pencarian `search` pada `nama`, `email`, `jabatan`, `no_telp`; filter `status_akun` (Aktif/Nonaktif) di form; controller juga menerima filter `status_kepegawaian` (5 nilai) melalui query string meskipun belum ada kontrol di form; pagination 10; ringkasan total/aktif/nonaktif. Kolom nomor telepon tidak ditampilkan di tabel daftar (hanya di detail).
+- **Tambah** (`GET /admin/karyawan/create`, `POST /admin/karyawan`): modal di halaman index atau halaman terpisah; field wajib: nama, NIK (16 digit, unik), jenis kelamin (Laki-laki/Perempuan), alamat tempat tinggal (maks 500 karakter), email, password (min 8); field opsional: jabatan, no_telp. Role dipaksa `karyawan`, `status_akun = Aktif`, `status_kepegawaian = Aktif`; dibuat riwayat status awal "Akun karyawan dibuat."
+- **Detail** (`GET /admin/karyawan/{id}`): data singkat, panel biodata karyawan sensitif (NIK, jenis kelamin, nomor telepon, alamat tempat tinggal - hanya tampil di halaman detail), jumlah presensi/cuti, riwayat status kepegawaian, 30 presensi terbaru, 30 cuti terbaru, seluruh riwayat skors; dibuka sebagai modal lewat `?modal=1` atau halaman penuh.
+- **Ubah** (`GET /admin/karyawan/{id}/edit`, `PUT /admin/karyawan/{id}`): nama, NIK (16 digit, unik, wajib), jenis kelamin (wajib), alamat (wajib), jabatan, no_telp, email unik, status kepegawaian (+ field kondisional), password opsional min 8. Role tidak dapat diubah dari form; `status_akun` diturunkan otomatis: `Aktif` hanya jika status kepegawaian `Aktif`. Biodata wajib diisi untuk data lama yang belum memiliki NIK/jenis kelamin/alamat.
 - **Tidak ada hapus karyawan**; penonaktifan lewat status.
 - Hanya target dengan `role = karyawan` yang dapat diakses melalui route karyawan; admin lain → 404.
 
@@ -96,7 +100,7 @@ Setiap perubahan status kepegawaian mencatat `riwayat_status_kepegawaian` (`diub
 ### 2.5 Pengaturan Kantor, Shift, dan Hari Libur
 
 - Satu halaman `GET /admin/pengaturan`, simpan `PUT /admin/pengaturan`.
-- Halaman memuat lokasi kantor, dropdown shift yang diedit (**Pagi**/**Malam**), form jadwal shift terpilih, ringkasan kedua shift, daftar hari libur, dan tombol tutup presensi hari ini. Query `?shift=pagi|malam` memilih jadwal yang ditampilkan; nilai tidak dikenal kembali ke `pagi`.
+- Halaman memuat lokasi kantor (dengan placeholder "Masukkan batas radius presensi (maksimal 1000 Meter)" pada input radius), dropdown shift yang diedit (**Pagi**/**Malam**), form jadwal shift terpilih, ringkasan kedua shift, daftar hari libur, dan tombol tutup presensi hari ini. Query `?shift=pagi|malam` memilih jadwal yang ditampilkan; nilai tidak dikenal kembali ke `pagi`.
 - Dropdown hanya memilih jadwal untuk diedit, bukan mengaktifkan/menonaktifkan shift; tidak ada tombol buka presensi harian untuk shift.
 - Default shift:
   - `pagi`: `08:00–15:00`, toleransi 15 menit, batas pulang 30 menit.

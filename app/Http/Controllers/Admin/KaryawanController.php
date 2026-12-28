@@ -56,6 +56,9 @@ class KaryawanController extends Controller
     {
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
+            'nik' => ['required', 'digits:16', Rule::unique('pengguna', 'nik')],
+            'jenis_kelamin' => ['required', Rule::in(['Laki-laki', 'Perempuan'])],
+            'alamat' => ['required', 'string', 'max:500'],
             'jabatan' => ['nullable', 'string', 'max:100'],
             'no_telp' => ['nullable', 'string', 'max:20'],
             'email' => ['required', 'email', 'max:150', 'unique:pengguna,email'],
@@ -137,6 +140,13 @@ class KaryawanController extends Controller
 
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
+            'nik' => [
+                'required',
+                'digits:16',
+                Rule::unique('pengguna', 'nik')->ignore($karyawan->id),
+            ],
+            'jenis_kelamin' => ['required', Rule::in(['Laki-laki', 'Perempuan'])],
+            'alamat' => ['required', 'string', 'max:500'],
             'jabatan' => ['nullable', 'string', 'max:100'],
             'no_telp' => ['nullable', 'string', 'max:20'],
             'email' => [
