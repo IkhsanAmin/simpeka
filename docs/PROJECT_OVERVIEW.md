@@ -32,26 +32,29 @@ Dokumen kebutuhan formal/asli (PRD) tidak ditemukan di repository saat audit; ur
 ### Termasuk dalam ruang lingkup (terimplementasi)
 
 - Autentikasi session untuk dua peran: **admin** dan **karyawan**.
+- **Captcha gambar internal** pada login (PHP GD, 6 karakter, single-use, TTL 600 detik).
 - Pengelolaan akun karyawan (buat, baca detail, ubah, nonaktifkan; tanpa hard delete).
+- **Biodata karyawan wajib**: NIK 16 digit (unique), jenis kelamin (Laki-laki/Perempuan), alamat tempat tinggal (maks 500 karakter).
 - Status kepegawaian dan riwayatnya, termasuk skors dan aktivasi otomatis.
 - Pengaturan lokasi kantor dan dua shift kerja global (`pagi`, `malam`) yang berulang otomatis pada hari kerja.
+- **Placeholder radius presensi**: "Masukkan batas radius presensi (maksimal 1000 Meter)".
 - Pengelolaan hari libur manual per tanggal serta tutup/buka kembali presensi hari ini.
 - Presensi masuk/pulang berbasis GPS dan shift otomatis.
 - Monitoring presensi harian admin dan verifikasi kasus khusus per shift.
 - Pengajuan cuti karyawan dan keputusan admin.
-- Laporan presensi/cuti dengan filter dan ekspor CSV.
+- Laporan presensi/cuti dengan filter dan ekspor **CSV atau Excel (.xlsx)**.
 - Dashboard admin dan karyawan.
 
 ### Tidak ditemukan dalam kode saat ini
 
-- Registrasi mandiri, lupa/reset password, verifikasi email, 2FA.
+- Registrasi mandiri, lupa/reset password, verifikasi email, 2FA (captcha internal sudah ada pada login).
 - Manajemen akun admin tambahan melalui UI.
 - REST API publik (`routes/api.php` tidak ada) maupun token API.
 - Notifikasi email (mailer lokal `log`), WhatsApp, atau push notification.
 - PWA (manifest/service worker), dark mode, lebih dari satu bahasa.
 - Saldo/jatah cuti tahunan, lembur, koreksi presensi oleh karyawan, QR code.
 - Kalender hari libur nasional otomatis, lebih dari dua shift, atau rotasi shift per karyawan (hari libur manual dan dua shift global sudah tersedia).
-- Ekspor PDF atau `.xlsx` native (hanya CSV).
+- Ekspor PDF (CSV dan XLSX native sudah ada).
 - Docker/container, infrastruktur as code, atau pipeline deployment.
 
 ## 4. Aktor dan Hak Akses
@@ -103,22 +106,27 @@ flowchart LR
 ### Alur ringkas
 
 1. Pengguna membuka `/` → diarahkan ke `/login`.
-2. Login diproses `AuthController@login`: rate limit, verifikasi password, status akun, role valid, regenerasi session.
-3. Admin diarahkan ke `/admin/dashboard`; karyawan ke `/karyawan/dashboard`.
-4. Setiap request berikutnya melewati middleware `auth` dan `role:{peran}`.
-5. Karyawan mengambil lokasi via browser, mengirim koordinat ke endpoint JSON presensi; server memvalidasi radius (Haversine), hari libur, shift otomatis, duplikasi, dan menyimpan.
-6. Admin meninjau monitoring, cuti, laporan, dan mengelola data melalui halaman web.
+2. Halaman login menampilkan **gambar captcha** (route GET `/captcha`); user mengisi email, password, dan kode captcha.
+3. Login diproses `AuthController@login`: validasi captcha (case-insensitive, single-use, cek ekspirasi), rate limit, verifikasi password, status akun, role valid, regenerasi session.
+4. Admin diarahkan ke `/admin/dashboard`; karyawan ke `/karyawan/dashboard`.
+5. Setiap request berikutnya melewati middleware `auth` dan `role:{peran}`.
+6. Admin mengelola karyawan (tambah wajib **NIK 16 digit unique, jenis kelamin, alamat**) dan pengaturan (termasuk **placeholder radius presensi**).
+7. Karyawan mengambil lokasi via browser, mengirim koordinat ke endpoint JSON presensi; server memvalidasi radius (Haversine), hari libur, shift otomatis, duplikasi, dan menyimpan.
+8. Admin meninjau monitoring, cuti, laporan, dan **mengekspor ke CSV atau XLSX** melalui dropdown "Unduh Laporan".
 
 ## 6. Aturan Bisnis Utama yang Terlihat di Kode
 
 | Aturan | Lokasi implementasi |
 |---|---|
+| Captcha login wajib, case-insensitive, single-use, TTL 600 detik | `AuthController@showCaptcha`, `@login` |
+| Biodata karyawan (NIK 16 digit unique, jenis kelamin, alamat) wajib saat tambah/edit | `KaryawanController@store`, `@update`, validasi |
+| NIK, jenis kelamin, alamat, nomor telepon hanya tampil di halaman detail karyawan (tidak di tabel daftar) | `karyawan/show.blade.php`, biodata panel |
 | Satu karyawan hanya satu record presensi per tanggal, termasuk lintas shift | Unique index `presensi(pengguna_id, tanggal)` + pengecekan controller |
 | Shift Pagi/Malam dipilih otomatis dari hari kerja dan jam; masuk hanya pada `[jam_masuk, jam_pulang)` | `JadwalShiftService`, `PresensiController` |
 | Hari libur memblokir presensi masuk/pulang tanpa menghapus record lama | `JadwalShiftService`, `PresensiController`, `Admin\HariLiburController` |
 | Terlambat dihitung setelah `jam_masuk + toleransi_menit` shift yang dipilih | `PresensiController` |
 | Presensi pulang hanya antara `jam_pulang` dan `jam_pulang + batas_presensi_pulang_menit` shift record | `PresensiController`, `JadwalShiftService`, view karyawan |
-| Koordinat harus berada dalam `radius_meter` dari lokasi kantor | `PresensiController` (Haversine) |
+| Koordinat harus berada dalam `radius_meter` dari lokasi kantor | `PresensiController` (Haversine); placeholder radius di pengaturan |
 | Presensi pulang tidak dapat ditimpa; update atomik `whereNull('waktu_pulang')` | `PresensiController` |
 | Edit jadwal oleh admin berlaku pada request berikutnya tanpa menghitung ulang `waktu_masuk`/`waktu_pulang`/`menit_terlambat` lama | `Admin\PengaturanController`, `JadwalShiftService` |
 | Pengajuan cuti tidak boleh bentrok dengan cuti `Menunggu`/`Disetujui` milik sendiri | `Karyawan\CutiController` |
@@ -128,6 +136,7 @@ flowchart LR
 | `Tidak Hadir` hanya setelah batas shift terakhir selesai; `Lupa Presensi Pulang` setelah batas shift record | `Admin\MonitoringPresensiController`, `JadwalShiftService` |
 | Karyawan dengan cuti disetujui pada hari itu dikecualikan dari daftar perlu verifikasi | `Admin\MonitoringPresensiController` |
 | Pencatatan admin bawaan tidak ada; admin awal dibuat lewat `php artisan simpeka:admin` | `CreateInitialAdmin`, seeder kosong |
+| Laporan presensi/cuti dapat diekspor ke CSV atau XLSX via dropdown "Unduh Laporan" | `LaporanController@export`, `@exportXlsx`, `@exportCuti`, `@exportCutiXlsx` |
 
 ## 7. Kondisi Data Lokal Saat Verifikasi (28 Desember 2026)
 
@@ -150,8 +159,9 @@ Konsekuensi: admin dapat login, tetapi presensi karyawan memerlukan koordinat ka
 
 | Area | Status |
 |---|---|
-| Fitur inti (auth, presensi, cuti, monitoring, laporan) | Tersedia dan tercakup test otomatis |
-| Kualitas otomatis | 171 test lulus, 992 assertion (28 Desember 2026) |
+| Fitur inti (auth + captcha, biodata, presensi, cuti, monitoring, laporan) | Tersedia dan tercakup test otomatis |
+| Kualitas otomatis | 172 test lulus, 1007 assertion (28 Desember 2026) |
+| Ekspor laporan | CSV dan XLSX (native ZipArchive + OpenXML) tersedia |
 | Operasional production | Belum siap tanpa konfigurasi HTTPS, scheduler, backup, dan environment production |
 | Migrasi database | Masih SQLite; rencana MySQL ada di [MIGRATION_PLAN.md](MIGRATION_PLAN.md) |
 | UI/UX | Fungsional; ada technical debt CSS dan aset scaffold yang tidak terpakai |
