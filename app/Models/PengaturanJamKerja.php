@@ -12,6 +12,7 @@ class PengaturanJamKerja extends Model
     protected $table = 'pengaturan_jam_kerja';
 
     protected $fillable = [
+        'jenis_shift',
         'nama_pengaturan',
         'jam_masuk',
         'jam_pulang',

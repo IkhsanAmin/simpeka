@@ -48,7 +48,8 @@ Dokumen ini merangkum konvensi yang **terlihat pada kode saat audit** dan aturan
 
 ### 2.4 Tanggal dan Zona Waktu
 
-- Presensi dan jendela waktu harus mengikuti `pengaturan_jam_kerja.zona_waktu` (fallback `config('app.timezone')`), seperti `PresensiController` dan `MonitoringPresensiController`; jangan memakai `now()` polos untuk batas waktu presensi.
+- Presensi, shift, hari libur, cutoff, dan jendela waktu harus melalui `JadwalShiftService` dan mengikuti `zona_waktu` jadwal (fallback `config('app.timezone')`); jangan menduplikasi logika waktu di controller/view atau memakai `now()` polos untuk batas waktu presensi.
+- `pengaturan_jam_kerja` berisi dua shift global unik (`pagi`, `malam`); `pengaturan_lokasi` tetap singleton `id=1`. Jangan mengasumsikan `pengaturan_jam_kerja` hanya satu baris atau memiliki `id=1`.
 - Ketidakonsistenan yang sudah diketahui: `SkorsService`, `tanggal_diajukan`/`tanggal_ditinjau`, serta default tanggal `RekamPresensiController` memakai zona waktu aplikasi. Perbaikan ke arah satu sumber waktu harus dilakukan sadar dan diuji; lihat [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - Format tanggal tampilan Indonesia memakai `translatedFormat`/`locale('id')` atau `format('d-m-Y')` sesuai pola halaman.
 

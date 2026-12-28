@@ -5,7 +5,7 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    if (!window.confirm(form.dataset.confirm)) {
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
         event.preventDefault();
     }
 });

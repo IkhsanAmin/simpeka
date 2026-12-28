@@ -8,7 +8,7 @@
 .dashboard-attendance-card{margin-bottom:14px;padding:17px;border:1px solid #e8edf5;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(30,55,90,.035)}
 .dashboard-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .dashboard-card-heading h2{margin:0;color:#172554;font-size:14px;font-weight:700}
-.dashboard-time-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}
+.dashboard-time-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
 .dashboard-time-grid>div{display:flex;flex-direction:column;gap:5px;padding:11px 12px;border-radius:10px;background:#f6f8fc}
 .dashboard-time-grid span{color:#8995a7;font-size:10px}
 .dashboard-time-grid strong{color:#172554;font-size:18px;font-weight:750}
@@ -46,7 +46,7 @@
 .employee-main{padding-bottom:80px}.employee-main .container{padding:12px 12px 26px}.employee-page{width:100%}
 .employee-greeting{display:block;margin:0 0 8px;padding:4px 2px 12px;border-radius:0}.employee-greeting h1{font-size:20px}.greeting-date{margin-top:12px;font-size:11px}
 .employee-attendance,.employee-panel{margin-bottom:13px;padding:17px 15px;border-radius:14px}.attendance-heading h2,.section-heading h2{font-size:16px}.status-pill{padding:5px 8px;font-size:10px}
-.time-cards{gap:9px;margin:16px 0}.time-card{padding:13px 11px}.time-card strong{font-size:22px}.time-label{font-size:11px}
+.time-cards{gap:9px;margin:16px 0}.time-card{padding:13px 11px}.time-card strong{font-size:22px}.time-label{font-size:11px}.dashboard-time-grid>div{padding:10px}.dashboard-time-grid strong{font-size:16px}
 .employee-summary{gap:9px;margin-bottom:13px}.summary-card{gap:9px;padding:13px 10px;border-radius:12px}.summary-symbol{flex-basis:32px;height:32px;font-size:16px}.summary-card p{font-size:10px}.summary-card strong{font-size:20px}.summary-card small{font-size:9px}
 .employee-panel{padding:17px 14px}.leave-date-fields{grid-template-columns:1fr}.leave-submit{width:100%}.live-clock-card{margin:13px 0 10px;padding:16px 10px}.shift-info-card{padding:11px 12px}.live-clock-card strong{font-size:31px}.location-detail-card{gap:11px;padding:12px}.simpeka-modal{padding:14px}.simpeka-modal-dialog{padding:23px 18px 18px}.history-row{gap:9px;padding:12px 0}.history-status{padding:5px 7px;font-size:9px}
 .employee-mobile-nav{position:fixed;z-index:30;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e5eaf2;border-radius:0;background:rgba(255,255,255,.97);box-shadow:0 -5px 18px rgba(23,37,84,.06)}

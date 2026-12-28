@@ -99,16 +99,18 @@ Warna lain yang banyak ditulis langsung (belum menjadi token):
 - **Pola halaman**: `.panel` putih berisi heading, filter/tabel/ringkasan; `.stats-grid` 4 kolom → 2 kolom (`<=1100px`) → 1 kolom (`<=380px`).
 - **Tabel**: gaya data-table, pill status, tombol aksi, dan ringkasan ada di CSS per halaman (`admin-karyawan.css`, `admin-rekam-presensi.css`, `admin-laporan.css`, dsb.). Halaman admin padat dan berorientasi desktop, dengan penyesuaian lebar untuk tablet/ponsel.
 - **Modal admin**: dua modal di halaman karyawan (`employeeModal` untuk tambah, `employeeActionModal` untuk detail/edit); JS mengelola fokus, focus trap, dan pengembalian fokus. Detail/edit dimuat via fetch `?modal=1` lalu HTML disuntikkan.
+- **Pengaturan Kantor**: pemilih jadwal (`shift=pagi|malam`) dan kartu ringkasan kedua shift (jam, cutoff, hari kerja); formulir mengedit shift terpilih dan menampilkan peringatan bila shift sedang berjalan. Bagian **Hari Libur** memuat aksi tutup/buka presensi hari ini, form tambah libur terjadwal, dan daftar libur dengan konfirmasi hapus. Tombol simpan/hapus memakai atribut `data-confirm` yang diproses `public/js/app.js`.
+- **Dashboard admin**: banner libur hari ini dan ringkasan per shift; tabel monitoring/rekam/laporan menampilkan label shift (termasuk `Tanpa shift`). Filter shift menjadi dropdown pada laporan.
 
 ### 5.3 Karyawan (`karyawan/dashboard.blade.php` + `karyawan-dashboard.css`)
 
 - Satu halaman dengan empat tab: **Beranda, Presensi, Riwayat, Cuti**. Navigasi atas berbentuk pill bar (`employee-mobile-nav`) pada desktop; pada `<=700px` berubah menjadi **bottom navigation fixed 4 kolom** dengan safe-area inset dan padding bawah halaman 80px.
 - Header putih: brand navy + tagline, nama karyawan (ellipsis), tombol Logout biru muda; pada ponsel header disusun vertikal.
-- **Kartu presensi**: judul + pill status (Menunggu/Sedang berlangsung/Selesai/Terlambat), dua kartu waktu (masuk/pulang) dengan ikon, tombol utama penuh biru, pesan status, info lokasi.
+- **Kartu presensi**: judul + pill status (Menunggu/Sedang berlangsung/Selesai/Terlambat), dua kartu waktu (masuk/pulang) dengan ikon, tombol utama penuh biru, pesan status, info lokasi. Saat hari libur menampilkan status `Hari Libur` dan pesan penutupan tanpa tombol presensi. Kartu info shift menampilkan nama jadwal dan jam kerja; state lain mencakup `Menunggu Shift`, `Bukan Hari Kerja`, dan `Presensi Ditutup`.
 - **Kartu lokasi**: ikon bulat, judul, detail jarak, tombol "Periksa lokasi"; state netral/kuning, sukses hijau, error merah.
 - **Jam live**: kartu putih terpusat, waktu 34px tabular, tanggal; dihitung dari offset waktu server dan zona jadwal.
 - **Ringkasan**: dua kartu (total presensi, cuti menunggu) dengan simbol berwarna.
-- **Riwayat**: baris dengan ikon tanggal/kotak, judul, detail, status di kanan; catatan admin ditampilkan penuh.
+- **Riwayat**: baris dengan ikon tanggal/kotak, judul, detail (termasuk label shift dan jam masuk/pulang), status di kanan; catatan admin ditampilkan penuh.
 - **Cuti**: kartu cuti aktif bergaya hijau bila ada, form (jenis, tanggal mulai/selesai, alasan), tombol kirim memicu **modal konfirmasi** berisi ringkasan; modal hasil presensi menampilkan waktu dan status.
 - **Modal**: backdrop gelap `rgba(15,23,42,.52)` + blur 2px, dialog maksimal 360px, radius 18px; fokus awal ke elemen pertama, Tab trap, Escape menutup; dikelola `karyawan-dashboard.js`.
 - Sebagian besar aturan CSS ditulis satu baris per selector (minified-like), sehingga perubahan terarah lebih aman daripada reformat massal.

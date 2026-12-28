@@ -1,6 +1,6 @@
 # Implementation Plan — SIMPEKA
 
-Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026. Belum ada item di bawah ini yang disetujui atau dikerjakan kecuali dokumentasi audit (Fase 0). Urutan mengikuti prioritas risiko; estimasi waktu sengaja tidak dicantumkan karena belum ada perencanaan kapasitas tim.
+Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026, diperbarui 28 Desember 2026. Fase 0 (audit/dokumentasi) dan implementasi shift Pagi/Malam serta hari libur (bagian 2.1) sudah selesai; item fase lain belum dikerjakan. Urutan mengikuti prioritas risiko; estimasi waktu sengaja tidak dicantumkan karena belum ada perencanaan kapasitas tim.
 
 ## 1. Prinsip Prioritas
 
@@ -14,10 +14,22 @@ Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026. Belum ada 
 | Item | Status | Output |
 |---|---|---|
 | Audit struktur, database, fitur, test, UI | Selesai | 22 dokumen di `docs/` |
-| Baseline test | Selesai | 146 passed, 684 assertions |
-| Perubahan source code | Tidak dilakukan | Working tree source tidak diubah |
+| Baseline test (historis, 25 Des 2026) | Selesai | 146 passed, 684 assertions |
+| Perubahan source code saat audit | Tidak dilakukan | Working tree source tidak diubah pada pekerjaan dokumentasi audit |
 
 **Tindak lanjut non-teknis:** tinjau dan commit dokumentasi; putuskan nasib delapan file lama yang berstatus terhapus di working tree.
+
+## 2.1 Implementasi 28 Desember 2026 — Shift Pagi/Malam dan Hari Libur (Selesai)
+
+| Item | Status | Output |
+|---|---|---|
+| Dua shift global otomatis berulang (`pagi`, `malam`) | Selesai | `JadwalShiftService`, migration `jenis_shift`, halaman Pengaturan Kantor, test `ShiftAttendanceTest` |
+| Hari libur manual + tutup/buka presensi hari ini | Selesai | Tabel `hari_libur`, `Admin\HariLiburController`, tombol di pengaturan/dashboard, test `HariLiburTest` |
+| Integrasi monitoring, dashboard, rekam, laporan, CSV | Selesai | Info/kolom shift, filter shift laporan/CSV, cutoff dan verifikasi per shift, test `ShiftMonitoringTest` |
+| Verifikasi | Selesai | 171 passed, 992 assertions; 20 migration `Ran` di lokal; `php -l`, `view:cache` lolos |
+| Dokumentasi | Selesai di working tree | `DATABASE`, `FEATURES`, `ARCHITECTURE`, `KNOWN_ISSUES`, `CHANGELOG`, `PROJECT_STATUS`, `TESTING`, `SETUP`, `AI_CONTEXT`, `DECISIONS`, `DEVELOPMENT_RULES`, `IMPLEMENTATION_PLAN` |
+
+**Tidak termasuk:** >2 shift/rotasi per karyawan, kalender libur nasional otomatis, browser/E2E test untuk JS terbaru, MySQL test. Perubahan belum di-commit.
 
 ## 3. Fase 1 (P0) — Perbaikan Kebenaran dan Konsistensi
 
@@ -74,8 +86,9 @@ Hanya diambil setelah kebutuhan bisnis dan desain disepakati:
 - API publik/mobile dengan autentikasi token (Sanctum), rate limit, dan dokumentasi OpenAPI.
 - Notifikasi email/WhatsApp untuk cuti, verifikasi, dan pengingat presensi.
 - PWA/offline atau aplikasi mobile.
-- Kuota/saldo cuti, lampiran bukti, pembatalan cuti, dan kebijakan hari libur nasional.
-- Multi-lokasi, multi-shift, atau penugasan jadwal per karyawan.
+- Kuota/saldo cuti, lampiran bukti, pembatalan cuti, dan kalender libur nasional otomatis (libur manual per tanggal sudah tersedia).
+- Multi-lokasi, lebih dari dua shift, rotasi, atau penugasan jadwal per karyawan (dua shift global `pagi`/`malam` sudah tersedia).
+- Rentang hari libur sekaligus, hari libur berulang tahunan, dan kalender libur bersama.
 - Koreksi presensi oleh karyawan dengan persetujuan admin; audit trail lebih rinci.
 - Ekspor PDF/XLSX native, dashboard analitik lanjutan.
 - 2FA untuk admin, SSO, dan manajemen peran lebih granular.

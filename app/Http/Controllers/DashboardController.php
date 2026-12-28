@@ -3,20 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cuti;
-use App\Models\PengaturanJamKerja;
 use App\Models\PengaturanLokasi;
 use App\Models\Pengguna;
 use App\Models\Presensi;
+use App\Services\JadwalShiftService;
 use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly JadwalShiftService $jadwalShift)
+    {
+    }
+
     public function admin()
     {
-        $pengaturanJamKerja = PengaturanJamKerja::query()->first();
-        $zonaWaktu = $pengaturanJamKerja?->zona_waktu ?: config('app.timezone');
-        $waktuSekarang = Carbon::now($zonaWaktu);
+        $waktuSekarang = $this->jadwalShift->sekarang();
         $hariIni = $waktuSekarang->toDateString();
+        $hariLiburHariIni = $this->jadwalShift->hariLibur($hariIni);
+        $shiftBeroperasi = $this->jadwalShift->shiftBeroperasi($waktuSekarang);
+        $shiftBerikutnya = $this->jadwalShift->shiftBerikutnya($waktuSekarang);
+        $jumlahPresensiHariIni = Presensi::whereDate('tanggal', $hariIni)->count();
 
         $jumlahKaryawan = Pengguna::where('role', 'karyawan')
             ->where('status_akun', 'Aktif')
@@ -78,35 +84,51 @@ class DashboardController extends Controller
             'cutiTerbaru',
             'karyawanTerbaru',
             'presensiTerbaru',
-            'grafikPresensi'
+            'grafikPresensi',
+            'hariLiburHariIni',
+            'shiftBeroperasi',
+            'shiftBerikutnya',
+            'jumlahPresensiHariIni'
         ));
     }
 
     public function karyawan()
     {
         $pengguna = auth()->user();
-        $jamKerja = PengaturanJamKerja::query()->first();
-        $zonaWaktu = $jamKerja?->zona_waktu ?: config('app.timezone');
-        $waktuSekarang = now($zonaWaktu);
+        $zonaWaktu = $this->jadwalShift->zonaWaktu();
+        $waktuSekarang = Carbon::now($zonaWaktu);
         $hariIni = $waktuSekarang->toDateString();
-        $hariKerjaHariIni = $jamKerja?->bekerjaPada($waktuSekarang) ?? false;
-        $jamPulangHariIni = $jamKerja ? Carbon::parse($hariIni.' '.$jamKerja->jam_pulang, $zonaWaktu) : null;
-        $batasPresensiPulangHariIni = $jamPulangHariIni?->copy()
-            ->addMinutes((int) ($jamKerja?->batas_presensi_pulang_menit ?? 60));
-        $presensiPulangTersediaHariIni = $hariKerjaHariIni
-            && $jamPulangHariIni !== null
-            && $batasPresensiPulangHariIni !== null
-            && $waktuSekarang->greaterThanOrEqualTo($jamPulangHariIni)
-            && $waktuSekarang->lt($batasPresensiPulangHariIni);
-        $sudahLewatJamPulangHariIni = $hariKerjaHariIni
-            && $batasPresensiPulangHariIni !== null
-            && $waktuSekarang->greaterThanOrEqualTo($batasPresensiPulangHariIni);
+        $hariLiburHariIni = $this->jadwalShift->hariLibur($hariIni);
+        $hariKerjaHariIni = $this->jadwalShift->hariKerja($hariIni);
+        $shiftMasukHariIni = $this->jadwalShift->shiftUntukMasuk($waktuSekarang);
+        $shiftBerikutnyaHariIni = $this->jadwalShift->shiftBerikutnya($waktuSekarang);
+        $shiftBeroperasiHariIni = $this->jadwalShift->shiftBeroperasi($waktuSekarang);
 
         $presensiHariIni = $pengguna->presensi()
             ->whereDate('tanggal', $hariIni)
             ->first();
 
+        $shiftPresensiHariIni = $presensiHariIni
+            ? $this->jadwalShift->shiftUntukPresensi($presensiHariIni)
+            : null;
+        $jamPulangHariIni = $shiftPresensiHariIni
+            ? $this->jadwalShift->jamPulang($hariIni, $shiftPresensiHariIni)
+            : null;
+        $batasPresensiPulangHariIni = $shiftPresensiHariIni
+            ? $this->jadwalShift->batasPulang($hariIni, $shiftPresensiHariIni)
+            : null;
+        $presensiPulangTersediaHariIni = ! $hariLiburHariIni
+            && $shiftPresensiHariIni !== null
+            && $jamPulangHariIni !== null
+            && $batasPresensiPulangHariIni !== null
+            && $waktuSekarang->greaterThanOrEqualTo($jamPulangHariIni)
+            && $waktuSekarang->lt($batasPresensiPulangHariIni);
+        $sudahLewatJamPulangHariIni = $shiftPresensiHariIni !== null
+            && $batasPresensiPulangHariIni !== null
+            && $waktuSekarang->greaterThanOrEqualTo($batasPresensiPulangHariIni);
+
         $riwayatPresensi = $pengguna->presensi()
+            ->with('verifikator')
             ->orderByDesc('tanggal')
             ->take(5)
             ->get();
@@ -140,8 +162,13 @@ class DashboardController extends Controller
             'cutiSedangBerlangsung',
             'jumlahCutiMenunggu',
             'lokasiKantor',
-            'jamKerja',
+            'zonaWaktu',
             'hariKerjaHariIni',
+            'hariLiburHariIni',
+            'shiftMasukHariIni',
+            'shiftBerikutnyaHariIni',
+            'shiftBeroperasiHariIni',
+            'shiftPresensiHariIni',
             'sudahLewatJamPulangHariIni',
             'presensiPulangTersediaHariIni',
             'jamPulangHariIni',

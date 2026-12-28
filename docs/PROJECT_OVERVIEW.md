@@ -7,8 +7,8 @@
 | Nama | SIMPEKA |
 | Kepanjangan | Sistem Informasi Manajemen Presensi Karyawan |
 | Jenis | Aplikasi web internal (monolit Laravel) |
-| Repository | Repository Git lokal `D:\MyProject\simpeka`; remote tidak diverifikasi pada audit ini |
-| Branch aktif | `audit/tahap-1-auth` |
+| Repository | Git lokal `D:\MyProject\simpeka`; remote `personal` (`https://github.com/IkhsanAmin/simpeka.git`) |
+| Branch aktif saat verifikasi | `main` |
 | Bahasa antarmuka | Indonesia |
 | Zona waktu aplikasi | `Asia/Jakarta` (default `config/app.php`; dapat diatur per pengaturan jam kerja) |
 
@@ -34,9 +34,10 @@ Dokumen kebutuhan formal/asli (PRD) tidak ditemukan di repository saat audit; ur
 - Autentikasi session untuk dua peran: **admin** dan **karyawan**.
 - Pengelolaan akun karyawan (buat, baca detail, ubah, nonaktifkan; tanpa hard delete).
 - Status kepegawaian dan riwayatnya, termasuk skors dan aktivasi otomatis.
-- Pengaturan lokasi kantor dan jadwal kerja (tunggal, id = 1).
-- Presensi masuk/pulang berbasis GPS dan jadwal.
-- Monitoring presensi harian admin dan verifikasi kasus khusus.
+- Pengaturan lokasi kantor dan dua shift kerja global (`pagi`, `malam`) yang berulang otomatis pada hari kerja.
+- Pengelolaan hari libur manual per tanggal serta tutup/buka kembali presensi hari ini.
+- Presensi masuk/pulang berbasis GPS dan shift otomatis.
+- Monitoring presensi harian admin dan verifikasi kasus khusus per shift.
 - Pengajuan cuti karyawan dan keputusan admin.
 - Laporan presensi/cuti dengan filter dan ekspor CSV.
 - Dashboard admin dan karyawan.
@@ -49,6 +50,7 @@ Dokumen kebutuhan formal/asli (PRD) tidak ditemukan di repository saat audit; ur
 - Notifikasi email (mailer lokal `log`), WhatsApp, atau push notification.
 - PWA (manifest/service worker), dark mode, lebih dari satu bahasa.
 - Saldo/jatah cuti tahunan, lembur, koreksi presensi oleh karyawan, QR code.
+- Kalender hari libur nasional otomatis, lebih dari dua shift, atau rotasi shift per karyawan (hari libur manual dan dua shift global sudah tersedia).
 - Ekspor PDF atau `.xlsx` native (hanya CSV).
 - Docker/container, infrastruktur as code, atau pipeline deployment.
 
@@ -76,7 +78,7 @@ flowchart LR
         MW[Middleware auth + role]
         C[Controller Admin / Karyawan]
         V[Blade Views]
-        S[SkorsService]
+        S[SkorsService / JadwalShiftService]
         DB[(SQLite)]
     end
 
@@ -104,51 +106,52 @@ flowchart LR
 2. Login diproses `AuthController@login`: rate limit, verifikasi password, status akun, role valid, regenerasi session.
 3. Admin diarahkan ke `/admin/dashboard`; karyawan ke `/karyawan/dashboard`.
 4. Setiap request berikutnya melewati middleware `auth` dan `role:{peran}`.
-5. Karyawan mengambil lokasi via browser, mengirim koordinat ke endpoint JSON presensi; server memvalidasi jadwal, radius (Haversine), duplikasi, dan menyimpan.
+5. Karyawan mengambil lokasi via browser, mengirim koordinat ke endpoint JSON presensi; server memvalidasi radius (Haversine), hari libur, shift otomatis, duplikasi, dan menyimpan.
 6. Admin meninjau monitoring, cuti, laporan, dan mengelola data melalui halaman web.
 
 ## 6. Aturan Bisnis Utama yang Terlihat di Kode
 
 | Aturan | Lokasi implementasi |
 |---|---|
-| Satu karyawan hanya satu record presensi per tanggal | Unique index `presensi(pengguna_id, tanggal)` + pengecekan controller |
-| Presensi masuk hanya pada hari kerja dan mulai `jam_masuk` | `PresensiController`, `PengaturanJamKerja::bekerjaPada` |
-| Terlambat dihitung setelah `jam_masuk + toleransi_menit` | `PresensiController` |
-| Presensi pulang hanya antara `jam_pulang` dan `jam_pulang + batas_presensi_pulang_menit` | `PresensiController`, view karyawan |
+| Satu karyawan hanya satu record presensi per tanggal, termasuk lintas shift | Unique index `presensi(pengguna_id, tanggal)` + pengecekan controller |
+| Shift Pagi/Malam dipilih otomatis dari hari kerja dan jam; masuk hanya pada `[jam_masuk, jam_pulang)` | `JadwalShiftService`, `PresensiController` |
+| Hari libur memblokir presensi masuk/pulang tanpa menghapus record lama | `JadwalShiftService`, `PresensiController`, `Admin\HariLiburController` |
+| Terlambat dihitung setelah `jam_masuk + toleransi_menit` shift yang dipilih | `PresensiController` |
+| Presensi pulang hanya antara `jam_pulang` dan `jam_pulang + batas_presensi_pulang_menit` shift record | `PresensiController`, `JadwalShiftService`, view karyawan |
 | Koordinat harus berada dalam `radius_meter` dari lokasi kantor | `PresensiController` (Haversine) |
 | Presensi pulang tidak dapat ditimpa; update atomik `whereNull('waktu_pulang')` | `PresensiController` |
+| Edit jadwal oleh admin berlaku pada request berikutnya tanpa menghitung ulang `waktu_masuk`/`waktu_pulang`/`menit_terlambat` lama | `Admin\PengaturanController`, `JadwalShiftService` |
 | Pengajuan cuti tidak boleh bentrok dengan cuti `Menunggu`/`Disetujui` milik sendiri | `Karyawan\CutiController` |
 | Cuti hanya dapat ditinjau sekali (dari `Menunggu` ke `Disetujui`/`Ditolak`) | `Admin\CutiController` |
 | Status kepegawaian selain `Aktif` membuat `status_akun = Nonaktif` | `Admin\KaryawanController@update` |
 | Karyawan `Skors` diaktifkan kembali otomatis setelah `tanggal_akhir_skors` terlewati | `SkorsService` via scheduler dan fallback login/daftar karyawan |
-| `Tidak Hadir` dan `Lupa Presensi Pulang` hanya dapat ditetapkan admin setelah batas presensi pulang | `Admin\MonitoringPresensiController` |
+| `Tidak Hadir` hanya setelah batas shift terakhir selesai; `Lupa Presensi Pulang` setelah batas shift record | `Admin\MonitoringPresensiController`, `JadwalShiftService` |
 | Karyawan dengan cuti disetujui pada hari itu dikecualikan dari daftar perlu verifikasi | `Admin\MonitoringPresensiController` |
 | Pencatatan admin bawaan tidak ada; admin awal dibuat lewat `php artisan simpeka:admin` | `CreateInitialAdmin`, seeder kosong |
 
-## 7. Kondisi Data Lokal Saat Audit
+## 7. Kondisi Data Lokal Saat Verifikasi (28 Desember 2026)
 
-Database `database/database.sqlite` pada lingkungan audit berisi:
+Database `database/database.sqlite` setelah migration shift/hari libur berisi:
 
 | Tabel | Jumlah baris | Catatan |
-|---|---|---|
-| `pengguna` | 1 | Satu akun `admin`, `status_akun = Aktif` |
+|---|---:|---|
+| `pengguna` | 4 | Data lokal; jumlah dapat berubah |
 | `pengaturan_lokasi` | 1 | Record default `id = 1`, `Kantor Utama`, koordinat masih `NULL`, radius 100 |
-| `pengaturan_jam_kerja` | 0 | **Belum ada jadwal kerja** |
+| `pengaturan_jam_kerja` | 1 | Record lama menjadi `pagi` (`08:00–22:00`, toleransi 10, batas 60); `malam` belum ada |
 | `presensi` | 0 | — |
 | `cuti` | 0 | — |
+| `hari_libur` | 0 | — |
 | `riwayat_skors` | 0 | — |
 | `riwayat_status_kepegawaian` | 0 | — |
-| `users` | 0 | Tabel bawaan Laravel, tidak digunakan aplikasi |
-| `sessions` | 2 | Sesi aktif lingkungan lokal |
 
-Konsekuensi: pada kondisi ini admin dapat login, tetapi presensi karyawan belum dapat dilakukan dan halaman presensi menampilkan pesan pengaturan belum tersedia sampai admin mengisi **Pengaturan Kantor**.
+Konsekuensi: admin dapat login, tetapi presensi karyawan memerlukan koordinat kantor dan jadwal yang sesuai. Menyimpan **Pengaturan Kantor** membuat shift `malam` default (`16:00–22:00`); jadwal `pagi` lama perlu disesuaikan agar jendela operasional tidak tumpang tindih dengan `malam`. Lihat [DATABASE.md](DATABASE.md).
 
 ## 8. Tingkat Kesiapan
 
 | Area | Status |
 |---|---|
 | Fitur inti (auth, presensi, cuti, monitoring, laporan) | Tersedia dan tercakup test otomatis |
-| Kualitas otomatis | 146 test lulus, 684 assertion |
+| Kualitas otomatis | 171 test lulus, 992 assertion (28 Desember 2026) |
 | Operasional production | Belum siap tanpa konfigurasi HTTPS, scheduler, backup, dan environment production |
 | Migrasi database | Masih SQLite; rencana MySQL ada di [MIGRATION_PLAN.md](MIGRATION_PLAN.md) |
 | UI/UX | Fungsional; ada technical debt CSS dan aset scaffold yang tidak terpakai |

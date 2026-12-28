@@ -63,7 +63,7 @@
             <table class="record-table">
                 <thead>
                     <tr>
-                        <th>Tanggal</th><th>Nama Karyawan</th><th>Jam Masuk</th><th>Jam Pulang</th>
+                        <th>Tanggal</th><th>Nama Karyawan</th><th>Shift</th><th>Jam Masuk</th><th>Jam Pulang</th>
                         <th>Status</th><th>Terlambat</th><th>Verifikasi Admin</th>
                     </tr>
                 </thead>
@@ -77,6 +77,7 @@
                                     <small>{{ $item->pengguna->email }}</small>
                                 @endif
                             </td>
+                            <td>{{ $item->label_shift }}</td>
                             <td>{{ $item->waktu_masuk?->format('H:i') ?? '-' }}</td>
                             <td>{{ $item->waktu_pulang?->format('H:i') ?? '-' }}</td>
                             <td><span class="record-status">{{ $item->status_kehadiran }}</span></td>
@@ -94,7 +95,7 @@
                             </td>
                         </tr>
                     @empty
-                        @include('admin.partials.table-empty-row', ['colspan' => 7, 'class' => 'record-empty', 'message' => 'Tidak ada rekam presensi pada periode dan filter ini.'])
+                        @include('admin.partials.table-empty-row', ['colspan' => 8, 'class' => 'record-empty', 'message' => 'Tidak ada rekam presensi pada periode dan filter ini.'])
                     @endforelse
                 </tbody>
             </table>

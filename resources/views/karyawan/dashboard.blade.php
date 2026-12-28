@@ -8,7 +8,8 @@
     $sudahMasuk = (bool) $presensiHariIni && !$presensiTidakHadir;
     $sudahPulang = $sudahMasuk && $presensiHariIni?->waktu_pulang !== null;
     $lupaPresensiPulang = $presensiHariIni?->status_kehadiran === 'Lupa Presensi Pulang';
-    $belumPresensiPulang = $sudahMasuk && !$sudahPulang && !$lupaPresensiPulang && ($sudahLewatJamPulangHariIni ?? false);
+    $belumPresensiPulang = $sudahMasuk && !$sudahPulang && !$lupaPresensiPulang && !$hariLiburHariIni && ($sudahLewatJamPulangHariIni ?? false);
+    $shiftTampilan = $shiftPresensiHariIni ?? $shiftBeroperasiHariIni ?? $shiftBerikutnyaHariIni;
 @endphp
 
 <nav class="employee-mobile-nav" aria-label="Navigasi karyawan">
@@ -33,49 +34,112 @@
     </section>
     <section class="dashboard-attendance-card">
         <div class="dashboard-card-heading">
-            <div><p class="eyebrow">STATUS PRESENSI HARI INI</p><h2>{{ $presensiTidakHadir ? 'Status Tidak Hadir' : ($lupaPresensiPulang ? 'Lupa presensi pulang' : ($belumPresensiPulang ? 'Belum presensi pulang' : ($sudahPulang ? 'Presensi selesai' : ($sudahMasuk ? 'Kamu sudah hadir' : 'Belum melakukan presensi')))) }}</h2></div>
-            <span class="status-pill {{ $presensiTidakHadir || $lupaPresensiPulang || $belumPresensiPulang ? 'late' : ($sudahPulang ? 'status-done' : ($sudahMasuk ? 'status-progress' : 'status-waiting')) }}">{{ $presensiTidakHadir ? 'Tidak Hadir' : ($lupaPresensiPulang ? 'Lupa Presensi Pulang' : ($belumPresensiPulang ? 'Belum Presensi Pulang' : ($sudahPulang ? 'Selesai' : ($sudahMasuk ? 'Hadir' : 'Belum hadir')))) }}</span>
+            <div>
+                <p class="eyebrow">STATUS PRESENSI HARI INI</p>
+                <h2>
+                    @if ($hariLiburHariIni)
+                        Presensi ditutup hari ini
+                    @elseif ($presensiTidakHadir)
+                        Status Tidak Hadir
+                    @elseif ($lupaPresensiPulang)
+                        Lupa presensi pulang
+                    @elseif ($belumPresensiPulang)
+                        Belum presensi pulang
+                    @elseif ($sudahPulang)
+                        Presensi selesai
+                    @elseif ($sudahMasuk)
+                        Kamu sudah hadir
+                    @elseif (!$hariKerjaHariIni)
+                        Bukan hari kerja
+                    @elseif ($shiftMasukHariIni)
+                        Belum melakukan presensi
+                    @elseif ($shiftBerikutnyaHariIni)
+                        Menunggu shift berikutnya
+                    @else
+                        Presensi masuk sudah ditutup
+                    @endif
+                </h2>
+            </div>
+            <span class="status-pill {{ $hariLiburHariIni ? 'status-waiting' : ($presensiTidakHadir || $lupaPresensiPulang || $belumPresensiPulang ? 'late' : ($sudahPulang ? 'status-done' : ($sudahMasuk ? 'status-progress' : 'status-waiting'))) }}">
+                @if ($hariLiburHariIni)
+                    Hari Libur
+                @elseif ($presensiTidakHadir)
+                    Tidak Hadir
+                @elseif ($lupaPresensiPulang)
+                    Lupa Presensi Pulang
+                @elseif ($belumPresensiPulang)
+                    Belum Presensi Pulang
+                @elseif ($sudahPulang)
+                    Selesai
+                @elseif ($sudahMasuk)
+                    Hadir
+                @elseif (!$hariKerjaHariIni)
+                    Bukan Hari Kerja
+                @elseif ($shiftMasukHariIni)
+                    Belum hadir
+                @elseif ($shiftBerikutnyaHariIni)
+                    Menunggu Shift
+                @else
+                    Ditutup
+                @endif
+            </span>
         </div>
         <div class="dashboard-time-grid">
             <div><span>Jam masuk</span><strong>{{ $presensiHariIni?->waktu_masuk?->format('H:i') ?? '--:--' }}</strong></div>
             <div><span>Jam pulang</span><strong>{{ $presensiHariIni?->waktu_pulang?->format('H:i') ?? '--:--' }}</strong></div>
+            <div><span>Shift</span><strong>{{ $shiftTampilan ? ucfirst($shiftTampilan->jenis_shift) : '—' }}</strong></div>
         </div>
+        @if ($hariLiburHariIni)
+            <p class="attendance-message">Hari ini libur: {{ $hariLiburHariIni->nama }}. Presensi ditutup.</p>
+        @endif
         <a class="dashboard-primary-link" href="{{ route('karyawan.presensi') }}">Buka Presensi <span>›</span></a>
     </section>
 
     @endif
 
     @if ($halamanKaryawan === 'presensi')
-    <section class="employee-attendance" id="presensi" data-timezone="{{ $jamKerja?->zona_waktu ?: config('app.timezone') }}" data-server-now="{{ now()->timestamp }}" data-office-lat="{{ $lokasiKantor?->latitude }}" data-office-lng="{{ $lokasiKantor?->longitude }}" data-office-radius="{{ $lokasiKantor?->radius_meter ?? 100 }}" data-office-name="{{ $lokasiKantor?->nama_lokasi ?? 'Lokasi kantor belum diatur' }}" data-clock-in-url="{{ route('karyawan.presensi.masuk') }}" data-clock-out-url="{{ route('karyawan.presensi.pulang') }}" data-csrf-token="{{ csrf_token() }}" data-clock-in-title="Presensi masuk berhasil" data-clock-out-title="Presensi pulang berhasil" data-clock-out-opens-at="{{ $jamPulangHariIni?->timestamp }}" data-clock-out-deadline="{{ $batasPresensiPulangHariIni?->timestamp }}" data-clock-out-pending="{{ $belumPresensiPulang ? '1' : '0' }}">
+    <section class="employee-attendance" id="presensi" data-timezone="{{ $zonaWaktu }}" data-server-now="{{ now()->timestamp }}" data-office-lat="{{ $lokasiKantor?->latitude }}" data-office-lng="{{ $lokasiKantor?->longitude }}" data-office-radius="{{ $lokasiKantor?->radius_meter ?? 100 }}" data-office-name="{{ $lokasiKantor?->nama_lokasi ?? 'Lokasi kantor belum diatur' }}" data-clock-in-url="{{ route('karyawan.presensi.masuk') }}" data-clock-out-url="{{ route('karyawan.presensi.pulang') }}" data-csrf-token="{{ csrf_token() }}" data-clock-in-title="Presensi masuk berhasil" data-clock-out-title="Presensi pulang berhasil" data-clock-out-opens-at="{{ $jamPulangHariIni?->timestamp }}" data-clock-out-deadline="{{ $batasPresensiPulangHariIni?->timestamp }}" data-clock-out-pending="{{ $belumPresensiPulang ? '1' : '0' }}">
         <div class="attendance-heading">
             <div><p class="eyebrow">PRESENSI HARI INI</p><h2>Catat kehadiranmu</h2></div>
-            <span class="status-pill {{ !$hariKerjaHariIni ? 'status-waiting' : ($presensiTidakHadir ? 'late' : ($sudahPulang ? 'status-done' : ($sudahMasuk ? 'status-progress' : 'status-waiting'))) }}">
-                {{ !$hariKerjaHariIni ? 'Hari Libur' : ($presensiTidakHadir ? 'Tidak Hadir' : ($lupaPresensiPulang ? 'Lupa Presensi Pulang' : ($belumPresensiPulang ? 'Belum Presensi Pulang' : ($sudahPulang ? 'Selesai' : ($sudahMasuk ? 'Sudah Masuk' : 'Belum Presensi'))))) }}
+            <span class="status-pill {{ $hariLiburHariIni ? 'status-waiting' : ($presensiTidakHadir || $lupaPresensiPulang || $belumPresensiPulang ? 'late' : ($sudahPulang ? 'status-done' : ($sudahMasuk ? 'status-progress' : 'status-waiting'))) }}">
+                {{ $hariLiburHariIni ? 'Hari Libur' : ($presensiTidakHadir ? 'Tidak Hadir' : ($lupaPresensiPulang ? 'Lupa Presensi Pulang' : ($belumPresensiPulang ? 'Belum Presensi Pulang' : ($sudahPulang ? 'Selesai' : ($sudahMasuk ? 'Sudah Masuk' : (!$hariKerjaHariIni ? 'Bukan Hari Kerja' : ($shiftMasukHariIni ? 'Siap Presensi' : ($shiftBerikutnyaHariIni ? 'Menunggu Shift' : 'Presensi Ditutup')))))))) }}
             </span>
         </div>
 
         <div class="live-clock-card"><span>WAKTU</span><strong id="liveClock">--:--:--</strong><small id="liveDate">{{ now()->translatedFormat('l, d F Y') }}</small></div>
-        <div class="location-status-card" id="locationStatusCard"><div class="location-status-icon">⌖</div><div class="location-status-copy"><strong id="locationStatusTitle">Lokasi belum diperiksa</strong><span id="locationStatusText">Lokasi GPS akan diperiksa saat kamu menekan tombol presensi.</span></div><span class="location-status-dot"></span>@if ($hariKerjaHariIni)<button type="button" class="location-check-button" onclick="periksaLokasi()">Periksa lokasi</button>@endif</div>
+        <div class="location-status-card" id="locationStatusCard"><div class="location-status-icon">⌖</div><div class="location-status-copy"><strong id="locationStatusTitle">Lokasi belum diperiksa</strong><span id="locationStatusText">Lokasi GPS akan diperiksa saat kamu menekan tombol presensi.</span></div><span class="location-status-dot"></span>@if (!$hariLiburHariIni && ($hariKerjaHariIni || $sudahMasuk))<button type="button" class="location-check-button" onclick="periksaLokasi()">Periksa lokasi</button>@endif</div>
         <div class="location-detail-card"><div><span>Lokasi kantor</span><strong>{{ $lokasiKantor?->nama_lokasi ?? 'Belum diatur' }}</strong></div><div><span>Radius presensi</span><strong>{{ $lokasiKantor?->radius_meter ?? 100 }} meter</strong></div><div><span>Koordinat perangkat</span><strong id="deviceCoordinates">Belum tersedia</strong></div><div><span>Jarak dari kantor</span><strong id="officeDistance">Belum dihitung</strong></div></div>
-        <div class="shift-info-card"><div><span>Shift reguler</span><strong>{{ $jamKerja?->nama_pengaturan ?? "Belum diatur" }}</strong></div><div><span>Jam kerja</span><strong>{{ $jamKerja?->jam_masuk ? substr($jamKerja->jam_masuk, 0, 5) : "--:--" }} – {{ $jamKerja?->jam_pulang ? substr($jamKerja->jam_pulang, 0, 5) : "--:--" }}</strong></div></div>
+        @php
+            $labelShiftTampilan = $shiftPresensiHariIni ? 'Shift presensi' : ($shiftBeroperasiHariIni ? 'Shift saat ini' : ($shiftBerikutnyaHariIni ? 'Jadwal berikutnya' : 'Shift kerja'));
+        @endphp
+        <div class="shift-info-card"><div><span>{{ $labelShiftTampilan }}</span><strong>{{ $shiftTampilan?->nama_pengaturan ?? 'Tidak ada jadwal hari ini' }}</strong></div><div><span>Jam kerja</span><strong>{{ $shiftTampilan ? substr($shiftTampilan->jam_masuk, 0, 5).' – '.substr($shiftTampilan->jam_pulang, 0, 5) : '--:--' }}</strong></div></div>
         <div class="time-cards">
             <div class="time-card"><span class="time-icon">↘</span><span class="time-label">Jam masuk</span><strong>{{ $presensiHariIni?->waktu_masuk?->format('H:i') ?? '--:--' }}</strong><small>{{ $presensiHariIni?->menit_terlambat ? $presensiHariIni->menit_terlambat.' menit terlambat' : ($sudahMasuk ? 'Tercatat' : 'Belum tercatat') }}</small></div>
             <div class="time-card"><span class="time-icon time-icon-out">↗</span><span class="time-label">Jam pulang</span><strong>{{ $presensiHariIni?->waktu_pulang?->format('H:i') ?? '--:--' }}</strong><small>{{ $sudahPulang ? 'Tercatat' : ($lupaPresensiPulang ? 'Diverifikasi admin' : ($belumPresensiPulang ? 'Menunggu verifikasi admin' : 'Belum tercatat')) }}</small>@if($lupaPresensiPulang)<small>Oleh {{ $presensiHariIni->verifikator?->nama ?? 'admin' }} · {{ $presensiHariIni->diverifikasi_pada?->format('H:i') ?? '—' }}</small>@endif</div>
         </div>
 
         <div class="attendance-action">
-            @if (!$hariKerjaHariIni)
-                <div class="attendance-message">Hari ini bukan jadwal kerja kantor. Kamu tidak perlu melakukan presensi.</div>
+            @if ($hariLiburHariIni)
+                <div class="attendance-message error">Presensi ditutup hari ini karena {{ $hariLiburHariIni->nama }}.</div>
             @elseif ($presensiTidakHadir)
                 <div class="attendance-message error">Status kehadiran hari ini sudah ditetapkan Tidak Hadir oleh admin. Jika ada kekeliruan, hubungi admin.</div>
-            @elseif (!$sudahMasuk)
+            @elseif ($sudahMasuk)
+                @if (!$sudahPulang && !$lupaPresensiPulang)
+                    <div id="clockOutAvailability" aria-live="polite"></div>
+                @elseif ($lupaPresensiPulang)
+                    <div class="attendance-message error">Admin telah memverifikasi bahwa kamu lupa melakukan presensi pulang. Waktu pulang tidak tercatat.</div>
+                @else
+                    <div class="complete-message">Presensi hari ini sudah lengkap. Terima kasih!</div>
+                @endif
+            @elseif (!$hariKerjaHariIni)
+                <div class="attendance-message">Hari ini bukan jadwal kerja kantor. Kamu tidak perlu melakukan presensi.</div>
+            @elseif ($shiftMasukHariIni)
+                <p class="attendance-message">Presensi masuk Shift {{ ucfirst($shiftMasukHariIni->jenis_shift) }} tersedia pukul {{ substr($shiftMasukHariIni->jam_masuk, 0, 5) }}–{{ substr($shiftMasukHariIni->jam_pulang, 0, 5) }}.</p>
                 <button type="button" class="primary-action" id="clockInButton" onclick="kirimPresensi('masuk')"><span>◎</span> Presensi Masuk</button>
-            @elseif (!$sudahPulang && !$lupaPresensiPulang)
-                <div id="clockOutAvailability" aria-live="polite"></div>
-            @elseif ($lupaPresensiPulang)
-                <div class="attendance-message error">Admin telah memverifikasi bahwa kamu lupa melakukan presensi pulang. Waktu pulang tidak tercatat.</div>
+            @elseif ($shiftBerikutnyaHariIni)
+                <div class="attendance-message">Presensi masuk Shift {{ ucfirst($shiftBerikutnyaHariIni->jenis_shift) }} belum dibuka. Jadwal masuk pukul {{ substr($shiftBerikutnyaHariIni->jam_masuk, 0, 5) }}.</div>
             @else
-                <div class="complete-message">Presensi hari ini sudah lengkap. Terima kasih!</div>
+                <div class="attendance-message">Presensi masuk hari ini sudah ditutup.</div>
             @endif
             <p class="location-note">Lokasi GPS hanya diakses saat kamu menekan tombol presensi.</p>
             <div id="attendanceMessage" class="attendance-message" role="status" aria-live="polite"></div>
@@ -98,7 +162,7 @@
         @forelse ($riwayatPresensi as $presensi)
             <div class="history-row">
                 <div class="history-date-icon">▣</div>
-                <div class="history-main"><strong>{{ $presensi->tanggal->translatedFormat('d M Y') }}</strong><span>Masuk {{ $presensi->waktu_masuk?->format('H:i') ?? '--:--' }} · Pulang {{ $presensi->waktu_pulang?->format('H:i') ?? '--:--' }}</span>
+                <div class="history-main"><strong>{{ $presensi->tanggal->translatedFormat('d M Y') }}</strong><span>Shift {{ $presensi->label_shift }} · Masuk {{ $presensi->waktu_masuk?->format('H:i') ?? '--:--' }} · Pulang {{ $presensi->waktu_pulang?->format('H:i') ?? '--:--' }}</span>
                     @if ($presensi->status_kehadiran === 'Lupa Presensi Pulang')<span class="admin-note">Diverifikasi oleh {{ $presensi->verifikator?->nama ?? 'admin' }}{{ $presensi->diverifikasi_pada ? ' · '.$presensi->diverifikasi_pada->format('H:i') : '' }}</span>@endif
                 </div>
                 <span class="history-status {{ $presensi->status_kehadiran === 'Tidak Hadir' || $presensi->menit_terlambat > 0 ? 'late' : 'on-time' }}">{{ !in_array($presensi->status_kehadiran, ['Tidak Hadir', 'Lupa Presensi Pulang'], true) && !$presensi->waktu_pulang && $presensi->tanggal->isToday() && ($sudahLewatJamPulangHariIni ?? false) ? 'Belum Presensi Pulang' : $presensi->status_kehadiran }}</span>

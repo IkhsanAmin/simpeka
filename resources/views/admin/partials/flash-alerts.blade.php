@@ -4,6 +4,12 @@
     </div>
 @endif
 
+@if (session('warning') && !empty($warningClass))
+    <div class="{{ $warningClass }}" role="alert">
+        {{ session('warning') }}
+    </div>
+@endif
+
 @if ($errors->any() && !empty($errorClass))
     <div class="{{ $errorClass }}" role="alert">
         @if (!empty($errorHeading))

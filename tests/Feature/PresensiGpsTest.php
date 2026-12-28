@@ -31,6 +31,7 @@ class PresensiGpsTest extends TestCase
 
         PengaturanJamKerja::create([
             'id' => 1,
+            'jenis_shift' => 'pagi',
             'nama_pengaturan' => 'Reguler',
             'jam_masuk' => '08:00:00',
             'jam_pulang' => '17:00:00',

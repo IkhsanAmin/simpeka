@@ -14,13 +14,15 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 | ADR-006 | Validasi absensi berbasis GPS browser + Haversine di server | Terpasang, risiko diterima |
 | ADR-007 | Satu presensi per hari + verifikasi admin untuk pengecualian | Terpasang |
 | ADR-008 | Lifecycle karyawan tanpa hard delete + aktivasi skors otomatis | Terpasang |
-| ADR-009 | Pengaturan lokasi dan jam kerja singleton global | Terpasang |
+| ADR-009 | Pengaturan lokasi dan jam kerja singleton global | Sebagian digantikan ADR-016 (lokasi tetap singleton) |
 | ADR-010 | Alur cuti dua status keputusan tanpa kuota | Terpasang |
 | ADR-011 | Ekspor CSV streaming format lokal (`;`, BOM, formula-safe) | Terpasang |
 | ADR-012 | PHPUnit + SQLite in-memory; CI test saja | Terpasang |
 | ADR-013 | Admin awal lewat Artisan command + env; seeder kosong | Terpasang |
 | ADR-014 | Penamaan domain Bahasa Indonesia, istilah framework Inggris | Terpasang |
-| ADR-015 | Waktu presensi mengikuti zona jadwal, waktu aplikasi untuk modul lain | Perlu ditinjau |
+| ADR-015 | Waktu presensi mengikuti zona jadwal, waktu aplikasi untuk modul lain | Sebagian diterapkan, perlu ditinjau |
+| ADR-016 | Dua shift global (`pagi`, `malam`) otomatis berulang; edit jadwal berlaku langsung | Terpasang (28 Des 2026) |
+| ADR-017 | Hari libur manual per tanggal dan tutup/buka presensi hari ini | Terpasang (28 Des 2026) |
 
 ---
 
@@ -81,9 +83,9 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 - Unique (`pengguna_id`, `tanggal`).
 - Keterlambatan dihitung terhadap `jam_masuk + toleransi_menit`; status `Hadir`/`Terlambat`.
 - Pulang hanya dalam jendela `[jam_pulang, jam_pulang + batas_presensi_pulang_menit)` dengan update atomik `whereNull('waktu_pulang')`.
-- Admin dapat menetapkan `Tidak Hadir` (setelah batas pulang) dan `Lupa Presensi Pulang` (record masuk tanpa pulang) dengan verifikator, waktu, catatan.
+- Admin dapat menetapkan `Tidak Hadir` (setelah batas shift terakhir selesai, default `22:30`) dan `Lupa Presensi Pulang` (record masuk tanpa pulang, setelah batas shift record) dengan verifikator, waktu, catatan. Sejak 28 Desember 2026 jendela mengikuti shift pada record; lihat ADR-016.
 
-**Konsekuensi:** Aturan konsisten dan dapat diuji. Karyawan tidak dapat mengoreksi presensi sendiri; kasus di luar jadwal memerlukan prosedur manual. `Tidak Hadir` disimpan sebagai baris `presensi` dengan `waktu_masuk` NULL.
+**Konsekuensi:** Aturan konsisten dan dapat diuji. Karyawan tidak dapat mengoreksi presensi sendiri; kasus di luar jadwal memerlukan prosedur manual. `Tidak Hadir` disimpan sebagai baris `presensi` dengan `waktu_masuk` NULL dan `jenis_shift` NULL.
 
 ## ADR-008 — Lifecycle Karyawan Tanpa Hard Delete
 
@@ -97,9 +99,11 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 
 **Konteks:** Satu kantor dengan satu jadwal kerja reguler.
 
-**Keputusan:** `pengaturan_lokasi` (`id=1`) dan `pengaturan_jam_kerja` (`id=1`) di-update via `updateOrCreate`; `hari_kerja` disimpan sebagai array hari ISO; `presensi` merujuk `pengaturan_jam_kerja_id`.
+**Keputusan awal:** `pengaturan_lokasi` (`id=1`) dan `pengaturan_jam_kerja` (`id=1`) di-update via `updateOrCreate`; `hari_kerja` disimpan sebagai array hari ISO; `presensi` merujuk `pengaturan_jam_kerja_id`.
 
-**Konsekuensi:** Sederhana untuk satu lokasi. Tidak mendukung multi-cabang, shift bergilir, atau jadwal per karyawan. Perubahan jadwal tidak mengubah record presensi lama (hanya `id` jadwal yang tersimpan; detail jam historis tidak di-snapshot).
+**Konsekuensi:** Sederhana untuk satu lokasi. Tidak mendukung multi-cabang atau jadwal per karyawan. Awalnya juga tidak mendukung shift bergilir dan detail jam historis tidak di-snapshot.
+
+**Status 28 Desember 2026:** Bagian jam kerja telah digantikan [ADR-016](#adr-016--dua-shift-global-otomatis-berulang): `pengaturan_jam_kerja` kini berisi dua baris unik `jenis_shift` (`pagi`, `malam`), bukan singleton `id=1`. `pengaturan_lokasi` tetap singleton `id=1`.
 
 ## ADR-010 — Alur Cuti Sederhana
 
@@ -133,6 +137,33 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 
 ## ADR-015 — Zona Waktu Presensi Mengikuti Jadwal
 
-**Keputusan:** `PresensiController`, dashboard, dan monitoring menghitung tanggal/jam memakai `pengaturan_jam_kerja.zona_waktu` (fallback `config('app.timezone')`, default `Asia/Jakarta`).
+**Keputusan:** `PresensiController`, dashboard, monitoring, pengaturan/hari libur, dan `JadwalShiftService` menghitung tanggal/jam memakai `pengaturan_jam_kerja.zona_waktu` (shift `pagi`, fallback jadwal apa pun, lalu `config('app.timezone')`, default `Asia/Jakarta`). Semua shift berbagi satu zona.
 
-**Konsekuensi:** Jadwal dapat memakai WITA/WIT untuk presensi. Namun `SkorsService`, timestamp cuti, dan default rekam presensi masih memakai zona aplikasi, dan label `WIB` di modal presensi di-hardcode. Perlu konsistensi lebih lanjut (F1-01/F1-02 di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)); sampai diperbaiki, gunakan `Asia/Jakarta` untuk `APP_TIMEZONE` dan zona jadwal agar tidak terjadi pergeseran hari.
+**Konsekuensi:** Jadwal dapat memakai WITA/WIT untuk presensi dan hari libur. Namun `SkorsService`, timestamp/validasi cuti, dan default rekam presensi masih memakai zona aplikasi, dan label `WIB` di modal presensi di-hardcode. Perlu konsistensi lebih lanjut (F1-01/F1-02 di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)); sampai diperbaiki, gunakan `Asia/Jakarta` untuk `APP_TIMEZONE` dan zona jadwal agar tidak terjadi pergeseran hari.
+
+## ADR-016 — Dua Shift Global Otomatis Berulang
+
+**Konteks:** Karyawan bekerja dalam dua shift tetap harian (Pagi dan Malam) yang berulang pada hari kerja; tidak diperlukan penugasan shift per karyawan atau tombol buka-tutup presensi harian.
+
+**Keputusan (28 Desember 2026):**
+
+- `pengaturan_jam_kerja` memiliki maksimal dua baris unik `jenis_shift`: `pagi` (default `08:00–15:00`) dan `malam` (default `16:00–22:00`); toleransi default 15 menit dan batas pulang 30 menit; hari kerja default Senin–Jumat; zona waktu dipakai bersama.
+- Dropdown shift di Pengaturan Kantor hanya memilih jadwal yang diedit, bukan mengaktifkan shift. Menyimpan satu shift membuat shift lain dengan default bila belum ada.
+- `JadwalShiftService` memilih shift otomatis dari hari kerja dan waktu request. Masuk menerima `[jam_masuk, jam_pulang)`; pulang menerima `[jam_pulang, jam_pulang + batas)`; jendela operasional kedua shift tidak boleh tumpang tindih dan tidak boleh melewati tengah malam. Tidak ada cron atau flag aktif.
+- `presensi` menyimpan `jenis_shift`; satu record per (`pengguna_id`, `tanggal`), sehingga tidak bisa dua shift sehari. `Tidak Hadir` tanpa shift memakai `jenis_shift = NULL`. Data lama non-`Tidak Hadir` di-backfill `pagi`.
+- Admin dapat mengubah jadwal kapan saja; perubahan berlaku pada request berikutnya. `waktu_masuk`, `waktu_pulang`, dan `menit_terlambat` tidak dihitung ulang; batas pulang/verifikasi mengikuti jadwal terbaru shift record. UI memberi peringatan bila shift yang diedit sedang beroperasi.
+- Penetapan `Tidak Hadir` menunggu batas shift terakhir selesai (default `22:30`); verifikasi lupa pulang mengikuti batas shift record masing-masing.
+
+**Konsekuensi:** Aturan shift terpusat di satu service dan berjalan tanpa scheduler. Hanya dua shift global yang didukung; tidak ada rotasi per karyawan, lebih dari dua shift, atau shift yang melewati tengah malam. Mengubah jadwal saat shift berjalan mengubah perilaku clock-out dan verifikasi record yang sedang terbuka secara sengaja; jadwal bukan snapshot historis penuh. Database lama dengan satu jadwal tidak otomatis mendapat `malam` sampai admin menyimpan Pengaturan Kantor.
+
+## ADR-017 — Hari Libur Manual dan Tutup/Buka Presensi Hari Ini
+
+**Konteks:** Admin perlu menutup presensi pada hari libur atau keadaan darurat tanpa menghapus data presensi yang sudah tercatat.
+
+**Keputusan (28 Desember 2026):**
+
+- Tabel `hari_libur` dengan `tanggal` unik, `nama`, `dibuat_oleh`; hari libur terjadwal ditambah/dihapus manual.
+- Tombol **Tutup Presensi Hari Ini** membuat record tanggal hari ini (`Presensi ditutup hari ini`) dan **Buka Kembali Presensi Hari Ini** menghapusnya; bila sudah ada presensi, respons menyertakan peringatan dan record lama dipertahankan.
+- Pada tanggal libur, tidak ada shift aktif; presensi masuk/pulang ditolak; monitoring menyembunyikan antrean Tidak Hadir/verifikasi lupa pulang; dashboard menampilkan banner. Hari kerja berikutnya berjalan normal.
+
+**Konsekuensi:** Operasi sederhana dan aman terhadap data lama. Libur hanya satu hari per record; tidak ada kalender libur nasional otomatis, rentang libur sekaligus, atau hari libur berulang tahunan. Presensi yang sudah masuk sebelum penutupan tidak dapat pulang selama hari itu ditutup; admin harus membuka kembali bila perlu.

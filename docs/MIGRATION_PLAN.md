@@ -36,6 +36,7 @@ Yang dipindahkan (urutan aman foreign key):
 5. `cuti` (setelah `pengguna`).
 6. `riwayat_skors` (setelah `pengguna`).
 7. `riwayat_status_kepegawaian` (setelah `pengguna`).
+8. `hari_libur` (setelah `pengguna` untuk `dibuat_oleh`; unique `tanggal`).
 
 Yang **tidak perlu** dipindahkan:
 
@@ -54,10 +55,10 @@ Yang **tidak perlu** dipindahkan:
    - grant minimal: SELECT/INSERT/UPDATE/DELETE + DDL untuk user migrasi; pisahkan user migrasi dan user runtime bila memungkinkan.
 4. **Audit data SQLite** sebelum transfer:
    - Jumlah baris tiap tabel.
-   - Duplikat yang melanggar unique (`pengguna.email`, `presensi(pengguna_id, tanggal)`).
-   - Yatim FK: presensi/cuti/riwayat dengan `pengguna_id` tidak ada; presensi dengan `pengaturan_jam_kerja_id` tidak ada; `diverifikasi_oleh`/`id_peninjau`/`diubah_oleh` yang menunjuk pengguna tidak ada.
-   - Nilai status di luar daftar yang diizinkan (terutama `role`, `status_akun`, `status_kepegawaian`, `status_kehadiran`, `cuti.status`, `jenis_cuti`).
-   - Format tanggal valid; `hari_kerja` adalah JSON array yang valid; range tanggal cuti/presensi masuk akal.
+   - Duplikat yang melanggar unique (`pengguna.email`, `presensi(pengguna_id, tanggal)`, `pengaturan_jam_kerja.jenis_shift`, `hari_libur.tanggal`).
+   - Yatim FK: presensi/cuti/riwayat/libur dengan `pengguna_id`/`dibuat_oleh` tidak ada; presensi dengan `pengaturan_jam_kerja_id` tidak ada; `diverifikasi_oleh`/`id_peninjau`/`diubah_oleh` yang menunjuk pengguna tidak ada.
+   - Nilai status di luar daftar yang diizinkan (terutama `role`, `status_akun`, `status_kepegawaian`, `status_kehadiran`, `cuti.status`, `jenis_cuti`); `jenis_shift` hanya `pagi`/`malam` atau `NULL` untuk record `Tidak Hadir` lama.
+   - Format tanggal valid; `hari_kerja` adalah JSON array yang valid; `jam_pulang` setelah `jam_masuk`; zona waktu valid; range tanggal cuti/presensi/libur masuk akal.
 5. **Siapkan environment staging** dengan salinan aplikasi dan MySQL; jangan mengarahkan production ke MySQL sebelum uji selesai.
 
 ## 5. Langkah Eksekusi
@@ -102,7 +103,7 @@ Yang **tidak perlu** dipindahkan:
 
 Jalankan pembandingan pada SQLite sumber dan MySQL target:
 
-- Jumlah baris per tabel: `pengguna`, `pengaturan_lokasi`, `pengaturan_jam_kerja`, `presensi`, `cuti`, `riwayat_skors`, `riwayat_status_kepegawaian`.
+- Jumlah baris per tabel: `pengguna`, `pengaturan_lokasi`, `pengaturan_jam_kerja`, `presensi`, `cuti`, `hari_libur`, `riwayat_skors`, `riwayat_status_kepegawaian`.
 - Agregat: `MIN/MAX(tanggal)` presensi dan cuti, `SUM(menit_terlambat)`, jumlah per status/role.
 - Duplikat:
   ```sql
@@ -114,6 +115,7 @@ Jalankan pembandingan pada SQLite sumber dan MySQL target:
   SELECT COUNT(*) FROM presensi p LEFT JOIN pengguna u ON u.id = p.pengguna_id WHERE u.id IS NULL;
   SELECT COUNT(*) FROM presensi p LEFT JOIN pengaturan_jam_kerja j ON j.id = p.pengaturan_jam_kerja_id WHERE j.id IS NULL;
   SELECT COUNT(*) FROM cuti c LEFT JOIN pengguna u ON u.id = c.pengguna_id WHERE u.id IS NULL;
+  SELECT COUNT(*) FROM hari_libur h LEFT JOIN pengguna u ON u.id = h.dibuat_oleh WHERE u.id IS NULL;
   ```
 - Validasi nilai domain: role hanya `admin`/`karyawan`; `status_akun` hanya `Aktif`/`Nonaktif`; status cuti dan status kehadiran sesuai daftar.
 - Cek `hari_kerja` valid JSON array; cek `tanggal_selesai >= tanggal_mulai` pada cuti.
@@ -127,10 +129,10 @@ Gunakan lingkungan staging atau akun uji, bukan data produksi nyata:
 
 1. Login admin dan karyawan; pastikan redirect role benar dan session berjalan.
 2. Buka dashboard, daftar karyawan, detail riwayat, cuti, laporan, rekam presensi, pengaturan.
-3. Simpan pengaturan lokasi/jam kerja (atau verifikasi data yang dimigrasikan) dan muat halaman presensi karyawan di HTTPS/localhost.
-4. Uji presensi masuk/pulang dengan akun uji pada jendela waktu yang diizinkan (atau ubah jadwal sementara di staging).
-5. Uji pengajuan cuti, persetujuan/penolakan admin, penetapan `Tidak Hadir`, verifikasi `Lupa Presensi Pulang`.
-6. Uji ekspor CSV laporan presensi dan cuti.
+3. Simpan pengaturan lokasi dan kedua shift `pagi`/`malam` (atau verifikasi data yang dimigrasikan), lalu muat halaman presensi karyawan di HTTPS/localhost.
+4. Uji presensi masuk/pulang dengan akun uji pada jendela waktu yang diizinkan (atau ubah jadwal shift sementara di staging), termasuk penolakan shift di luar jendela dan hari libur.
+5. Uji pengajuan cuti, persetujuan/penolakan admin, penetapan `Tidak Hadir` setelah shift terakhir, verifikasi `Lupa Presensi Pulang`, serta tutup/buka presensi hari ini.
+6. Uji ekspor CSV laporan presensi (termasuk filter shift) dan cuti.
 7. Jalankan `php artisan karyawan:akhiri-skors` untuk skenario skors yang sudah jatuh tempo di data uji.
 8. Jalankan `php artisan test` terhadap kode yang sama; bila memungkinkan, suite terhadap MySQL test database.
 9. Periksa log: tidak ada error SQL, FK violation, atau peringatan tipe data.

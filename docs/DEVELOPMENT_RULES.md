@@ -27,10 +27,12 @@ Aturan kerja untuk kontributor manusia dan agen AI. Bagian ini melengkapi [CODIN
 - Data milik karyawan (presensi, cuti) harus dibatasi ke `auth()->id()`; jangan menerima `pengguna_id` dari body/query untuk aksi karyawan.
 - Status `Aktif`/`Skors`/`Resign`/`Diberhentikan`/`Kontrak Berakhir` dan status cuti `Menunggu`/`Disetujui`/`Ditolak` tidak boleh ditambah/diubah tanpa memperbarui validasi, tampilan, riwayat, laporan, dan test.
 - Skors berakhir H+1, idempotent, dan tercatat di riwayat; scheduler + fallback login/daftar karyawan harus tetap sinkron.
-- Perhitungan presensi harus di server. Browser hanya boleh menampilkan status; jangan menghapus validasi radius, hari kerja, jam, keterlambatan, atau batas pulang.
+- Perhitungan presensi harus di server. Browser hanya boleh menampilkan status; jangan menghapus validasi radius, hari libur, hari kerja, shift, jam, keterlambatan, atau batas pulang.
 - Presensi pulang harus tetap memakai update bersyarat `whereNull('waktu_pulang')`; jangan menggantinya dengan `save()` biasa.
 - Presensi masuk ganda harus dicegah oleh unique index dan pesan validasi ramah; jangan menghapus unique (`pengguna_id`, `tanggal`).
-- Pengaturan kantor/jam kerja tetap singleton `id=1` sampai ada rencana multi-lokasi/multi-shift yang eksplisit.
+- Pengaturan lokasi tetap singleton `id=1`. `pengaturan_jam_kerja` hanya dua shift global unik (`pagi`, `malam`) dengan aturan di [FEATURES.md](FEATURES.md); jangan menambah jenis shift, rotasi per karyawan, atau membuat shift melewati tengah malam tanpa keputusan eksplisit.
+- Perhitungan shift, hari libur, jendela masuk/pulang, cutoff, dan zona waktu harus melalui `JadwalShiftService`, bukan logika waktu terduplikasi di controller/view.
+- `hari_libur.tanggal` unik dan bersifat satu hari; jangan menghapus record presensi lama saat menutup presensi. Penetapan `Tidak Hadir` tanpa shift harus menyimpan `jenis_shift = NULL`; perubahan jadwal tidak boleh menghitung ulang `waktu_masuk`, `waktu_pulang`, atau `menit_terlambat` record lama.
 - Ekspor CSV wajib memakai BOM, delimiter `;`, streaming chunk, dan `safeSpreadsheetValue()` untuk kolom teks.
 - Jangan mengandalkan `lockForUpdate()` sebagai jaminan tunggal pada SQLite; pertahankan pengaman tambahan dan uji perilaku paralel di MySQL.
 

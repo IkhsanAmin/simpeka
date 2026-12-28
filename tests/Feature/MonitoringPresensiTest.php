@@ -21,6 +21,7 @@ class MonitoringPresensiTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-20 18:00:00', 'Asia/Jakarta'));
 
         PengaturanJamKerja::create([
+            'jenis_shift' => 'pagi',
             'nama_pengaturan' => 'Reguler',
             'jam_masuk' => '08:00:00',
             'jam_pulang' => '17:00:00',
@@ -80,7 +81,7 @@ class MonitoringPresensiTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.monitoring-presensi'))
             ->assertOk()
-            ->assertSee('Daftar ini akan muncul setelah batas presensi pulang berakhir')
+            ->assertSee('Daftar ini akan muncul setelah shift terakhir selesai')
             ->assertDontSee('Masih Dalam Jam Kerja');
     }
 

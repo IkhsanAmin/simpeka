@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CutiController;
+use App\Http\Controllers\Admin\HariLiburController;
 use App\Http\Controllers\Admin\KaryawanController;
 use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\MonitoringPresensiController;
@@ -47,6 +48,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
     Route::put('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
+    Route::post('/hari-libur', [HariLiburController::class, 'store'])->name('hari-libur.store');
+    Route::delete('/hari-libur/{hariLibur}', [HariLiburController::class, 'destroy'])->name('hari-libur.destroy');
+    Route::post('/presensi/tutup-hari-ini', [HariLiburController::class, 'tutupHariIni'])->name('presensi.tutup-hari-ini');
+    Route::delete('/presensi/buka-hari-ini', [HariLiburController::class, 'bukaHariIni'])->name('presensi.buka-hari-ini');
 });
 
 Route::middleware(['auth', 'role:karyawan'])->prefix('karyawan')->name('karyawan.')->group(function () {

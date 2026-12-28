@@ -72,22 +72,26 @@ Contoh (koordinat harus berada dalam radius lokasi kantor yang disimpan admin):
   "message": "Presensi masuk berhasil disimpan.",
   "waktu": "08:03",
   "status": "Terlambat",
-  "menit_terlambat": 3
+  "menit_terlambat": 3,
+  "shift": "Pagi"
 }
 ```
 
-- `waktu` diformat `H:i` sesuai zona waktu pengaturan jam kerja.
+- `waktu` diformat `H:i` menurut zona waktu aktif `JadwalShiftService` (`zona_waktu` jadwal bila ada, fallback konfigurasi aplikasi; default `Asia/Jakarta`).
+- `shift` adalah label shift yang dipilih otomatis: `Pagi` atau `Malam`.
 - `status` bernilai `Hadir` bila `menit_terlambat = 0`, atau `Terlambat` bila lebih dari 0.
-- `menit_terlambat` dihitung terhadap `jam_masuk + toleransi_menit`. Jika belum melewati batas tersebut nilainya `0`.
+- `menit_terlambat` dihitung terhadap `jam_masuk + toleransi_menit` shift yang dipilih. Jika belum melewati batas tersebut nilainya `0`.
+
+Server memilih shift otomatis dari hari kerja dan jam saat request (`jam_masuk <= waktu < jam_pulang`). Record menyimpan `pengaturan_jam_kerja_id` dan `jenis_shift` shift tersebut. Presensi masuk hanya tersedia pada `[jam_masuk, jam_pulang)` satu shift; di luar itu ditolak. Satu karyawan hanya boleh memiliki satu presensi per tanggal, termasuk lintas shift.
 
 **Aturan yang dapat menghasilkan 422**
 
 | Key `errors` | Kondisi / contoh pesan |
 |---|---|
 | `latitude`, `longitude` | Field kosong, bukan angka, atau di luar rentang |
-| `lokasi` | Lokasi kantor belum diatur, atau di luar radius: `Kamu berada di luar radius presensi. Jarak dari kantor sekitar ... meter, sedangkan radius yang diizinkan ... meter.` |
-| `jam_kerja` | `Pengaturan jam kerja belum tersedia. Hubungi admin.` |
-| `presensi` | Hari bukan jadwal kerja; belum pukul `jam_masuk`; atau sudah ada presensi untuk pengguna dan tanggal yang sama |
+| `lokasi` | `Lokasi kantor belum diatur oleh admin.`, atau di luar radius: `Kamu berada di luar radius presensi. Jarak dari kantor sekitar ... meter, sedangkan radius yang diizinkan ... meter.` |
+| `jam_kerja` | `Pengaturan shift kerja belum tersedia. Hubungi admin.` (tabel `pengaturan_jam_kerja` kosong) |
+| `presensi` | Hari ini terdaftar di `hari_libur`: `Presensi ditutup hari ini karena {nama}.`; sudah ada presensi untuk pengguna dan tanggal yang sama; bukan hari kerja: `Hari ini bukan jadwal hari kerja kantor. Kamu tidak perlu melakukan presensi.`; sebelum shift berikutnya: `Presensi masuk belum dibuka. Shift Malam dimulai pukul 16:00.`; setelah shift terakhir: `Presensi masuk hari ini sudah ditutup.` |
 
 ### 3.2 `POST /karyawan/presensi/pulang`
 
@@ -107,16 +111,16 @@ Contoh (koordinat harus berada dalam radius lokasi kantor yang disimpan admin):
 }
 ```
 
-> Respons pulang tidak memiliki field `status` maupun `menit_terlambat`. Frontend memakai fallback status `Tercatat` pada modal.
+> Respons pulang tidak memiliki field `status`, `menit_terlambat`, maupun `shift`. Frontend memakai fallback status `Tercatat` pada modal. Jadwal yang dipakai adalah jadwal terbaru untuk shift pada record presensi (`jenis_shift` record, fallback relasi `pengaturan_jam_kerja`).
 
 **Aturan yang dapat menghasilkan 422**
 
 | Key `errors` | Kondisi / contoh pesan |
 |---|---|
 | `latitude`, `longitude` | Validasi koordinat |
-| `lokasi` | Lokasi belum diatur atau di luar radius |
-| `jam_kerja` | Pengaturan jam kerja belum tersedia |
-| `presensi` | Bukan hari kerja; belum ada presensi masuk hari ini; belum pukul `jam_pulang`; sudah pukul `jam_pulang + batas_presensi_pulang_menit` atau lebih; atau presensi pulang sudah tercatat |
+| `lokasi` | `Lokasi kantor belum diatur oleh admin.` atau di luar radius |
+| `jam_kerja` | Tidak dipakai pada jalur pulang; jadwal shift yang hilang dilaporkan lewat key `presensi` |
+| `presensi` | Hari ini terdaftar di `hari_libur`; belum ada presensi masuk hari ini; shift record tidak ditemukan: `Jadwal shift untuk presensi ini tidak ditemukan. Hubungi admin.`; sebelum `jam_pulang`: `Presensi pulang baru tersedia mulai pukul HH:MM.`; pada/setelah `jam_pulang + batas_presensi_pulang_menit`: `Batas presensi pulang telah berakhir. Silakan hubungi admin untuk verifikasi lupa presensi pulang.`; atau pulang sudah tercatat: `Presensi pulang hari ini sudah tercatat.` |
 
 **Perilaku konkurensi:** update pulang memakai `WHERE id = ? AND waktu_pulang IS NULL`. Jika dua request pulang berhasil lolos pengecekan awal, hanya satu yang memperbarui data; request kedua mendapat 422 `Presensi pulang hari ini sudah tercatat.` (atau gagal pada pengecekan awal).
 
@@ -190,10 +194,42 @@ Semua route di bawah group `web` kecuali disebut lain. Nama route mengikuti `->n
 | GET | `/admin/laporan/export` | `admin.laporan.export` | `Admin\LaporanController@export` | CSV presensi |
 | GET | `/admin/laporan/cuti` | `admin.laporan.cuti` | `Admin\LaporanController@cuti` | HTML laporan cuti |
 | GET | `/admin/laporan/cuti/export` | `admin.laporan.cuti.export` | `Admin\LaporanController@exportCuti` | CSV cuti |
-| GET | `/admin/pengaturan` | `admin.pengaturan.index` | `Admin\PengaturanController@index` | HTML |
-| PUT | `/admin/pengaturan` | `admin.pengaturan.update` | `Admin\PengaturanController@update` | Redirect |
+| GET | `/admin/pengaturan` | `admin.pengaturan.index` | `Admin\PengaturanController@index` | HTML; query opsional `shift=pagi\|malam` memilih shift yang diedit |
+| PUT | `/admin/pengaturan` | `admin.pengaturan.update` | `Admin\PengaturanController@update` | Redirect ke halaman pengaturan shift yang disimpan |
+| POST | `/admin/hari-libur` | `admin.hari-libur.store` | `Admin\HariLiburController@store` | Redirect dengan flash sukses/error validasi |
+| DELETE | `/admin/hari-libur/{hariLibur}` | `admin.hari-libur.destroy` | `Admin\HariLiburController@destroy` | Redirect ke halaman pengaturan dengan flash sukses |
+| POST | `/admin/presensi/tutup-hari-ini` | `admin.presensi.tutup-hari-ini` | `Admin\HariLiburController@tutupHariIni` | Redirect dengan flash sukses/warning |
+| DELETE | `/admin/presensi/buka-hari-ini` | `admin.presensi.buka-hari-ini` | `Admin\HariLiburController@bukaHariIni` | Redirect dengan flash sukses |
 
-Parameter path `{karyawan}` hanya dicari pada pengguna ber-role `karyawan`; ID admin/tidak ditemukan → 404. Form HTML menggunakan method spoofing `_method=PUT`.
+Parameter path `{karyawan}` hanya dicari pada pengguna ber-role `karyawan`; ID admin/tidak ditemukan → 404. Form HTML menggunakan method spoofing `_method=PUT` atau `_method=DELETE`.
+
+**Body `PUT /admin/pengaturan`**
+
+| Field | Aturan |
+|---|---|
+| `jenis_shift` | Wajib, `pagi` atau `malam`; hanya shift ini yang diubah |
+| `nama_lokasi` | Wajib, string maks. 100 |
+| `latitude`, `longitude` | Wajib, numerik `-90..90` / `-180..180` |
+| `radius_meter` | Wajib, integer `10..1000` |
+| `nama_pengaturan` | Wajib, string maks. 100 |
+| `jam_masuk` | Wajib, `H:i` |
+| `jam_pulang` | Wajib, `H:i`, setelah `jam_masuk` |
+| `batas_presensi_pulang_menit` | Wajib, integer `1..360`; `jam_pulang + batas` tidak boleh melewati tengah malam (error key field ini) |
+| `toleransi_menit` | Wajib, integer `0..180` |
+| `zona_waktu` | Wajib, nama zona waktu valid; diterapkan ke kedua shift |
+| `hari_kerja` | Wajib, array minimal 1 |
+| `hari_kerja.*` | Integer `1..7` (1 = Senin, 7 = Minggu), unik per array |
+
+Jendela operasional `[jam_masuk, jam_pulang + batas_presensi_pulang_menit)` shift yang disimpan tidak boleh tumpang tindih dengan shift lain pada hari kerja yang sama; error dikembalikan pada key `jam_masuk`. Bila shift lain belum ada, shift itu dibuat otomatis dengan default (`pagi` 08:00–15:00, `malam` 16:00–22:00, toleransi 15, batas 30, Senin–Jumat) dan zona waktu yang sama. Mengubah jadwal tidak menghitung ulang `waktu_masuk`, `waktu_pulang`, atau `menit_terlambat` record lama.
+
+**Body `POST /admin/hari-libur`**
+
+| Field | Aturan |
+|---|---|
+| `tanggal` | Wajib, tanggal valid, tidak sebelum hari ini (zona waktu aktif), dan belum terdaftar; duplikat → `Tanggal tersebut sudah terdaftar sebagai hari libur.` |
+| `nama` | Wajib, string maks. 100 |
+
+`POST /admin/presensi/tutup-hari-ini` membuat hari libur bertanggal hari ini dengan nama `Presensi ditutup hari ini` (idempoten bila sudah ada; memberi flash warning bila sudah ada presensi hari ini). `DELETE /admin/presensi/buka-hari-ini` menghapus hari libur hari ini bila ada (idempoten). Keduanya tidak menghapus record presensi.
 
 ### 4.3 Karyawan (`prefix: /karyawan`, `name: karyawan.*`, middleware `auth`, `role:karyawan`)
 
@@ -216,8 +252,9 @@ Parameter path `{karyawan}` hanya dicari pada pengguna ber-role `karyawan`; ID a
 | | `status_kepegawaian` | Salah satu `Aktif`, `Skors`, `Resign`, `Diberhentikan`, `Kontrak Berakhir` (diterima backend; belum ada kontrol di form) |
 | `GET /admin/rekam-presensi` | `pengguna_id` | Nullable, integer, harus ada di `pengguna` |
 | | `tanggal_mulai`, `tanggal_selesai` | Nullable date; `tanggal_selesai >= tanggal_mulai`; default awal bulan s.d. hari ini |
-| `GET /admin/laporan` dan `/export` | `tanggal_mulai`, `tanggal_selesai` | Nullable date; filter pada kolom `presensi.tanggal` |
+| `GET /admin/laporan` dan `/export` | `tanggal_mulai`, `tanggal_selesai` | Nullable date; `tanggal_selesai >= tanggal_mulai`; filter pada kolom `presensi.tanggal` |
 | | `pengguna_id` | Nullable, integer, `exists:pengguna,id` |
+| | `shift` | Nullable, `in:semua,pagi,malam`; `pagi`/`malam` memfilter `presensi.jenis_shift`; `semua` atau kosong menampilkan semua; record `Tidak Hadir` (`jenis_shift = null`) hanya muncul pada `semua` |
 | `GET /admin/laporan/cuti` dan `/cuti/export` | `tanggal_mulai`, `tanggal_selesai` | Nullable date; filter pada `cuti.tanggal_diajukan` (bukan tanggal cuti) |
 | | `pengguna_id` | Nullable, integer, `exists:pengguna,id` |
 | | `status` | Nullable, `in:Menunggu,Disetujui,Ditolak` |
@@ -228,7 +265,7 @@ Filter tidak valid pada halaman laporan mengembalikan error validasi (redirect b
 
 | Endpoint | Filter | Nama file | Kolom (urutan) |
 |---|---|---|---|
-| `GET /admin/laporan/export` | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id` | `laporan-presensi-YYYYMMDD-HHMMSS.csv` | Tanggal, Nama Karyawan, Email, Jam Masuk, Jam Pulang, Status Kehadiran, Menit Terlambat, Diverifikasi Oleh, Waktu Verifikasi, Catatan Verifikasi |
+| `GET /admin/laporan/export` | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id`, `shift` | `laporan-presensi-YYYYMMDD-HHMMSS.csv` | Tanggal, Nama Karyawan, Email, Shift, Jam Masuk, Jam Pulang, Status Kehadiran, Menit Terlambat, Diverifikasi Oleh, Waktu Verifikasi, Catatan Verifikasi |
 | `GET /admin/laporan/cuti/export` | `tanggal_mulai`, `tanggal_selesai`, `pengguna_id`, `status` | `laporan-cuti-YYYYMMDD-HHMMSS.csv` | Tanggal Pengajuan, Nama Karyawan, Email, Tanggal Mulai, Tanggal Selesai, Alasan, Status, Catatan Admin |
 
 Karakteristik teknis (`App\Http\Controllers\Admin\LaporanController`):
@@ -236,7 +273,7 @@ Karakteristik teknis (`App\Http\Controllers\Admin\LaporanController`):
 - Respons `StreamedResponse`, `Content-Type: text/csv; charset=UTF-8`, diunduh sebagai attachment.
 - BOM UTF-8 (`EF BB BF`) di awal file; delimiter titik koma (`;`).
 - Data diambil per chunk 500 baris.
-- Format tanggal di CSV `d-m-Y`; waktu `H:i:s` atau `d-m-Y H:i`.
+- Format tanggal di CSV `d-m-Y`; waktu `H:i:s` atau `d-m-Y H:i:s`; kolom Shift berisi `Pagi`, `Malam`, atau `Tanpa shift` untuk record `Tidak Hadir`.
 - Nilai teks yang berpotensi menjadi formula spreadsheet (diawali `=`, `+`, `-`, `@`, atau whitespace/kontrol di depannya, serta tab/CR/LF) diberi prefix apostrof `'`.
 - Hanya admin yang dapat mengakses (middleware `role:admin`).
 

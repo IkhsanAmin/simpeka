@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PengaturanJamKerja;
 use App\Models\PengaturanLokasi;
 use App\Models\Presensi;
+use App\Services\JadwalShiftService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,6 +13,10 @@ use Throwable;
 
 class PresensiController extends Controller
 {
+    public function __construct(private readonly JadwalShiftService $jadwalShift)
+    {
+    }
+
     public function masuk(Request $request): JsonResponse
     {
         return $this->simpanPresensi($request, 'masuk');
@@ -50,30 +54,22 @@ class PresensiController extends Controller
             ]);
         }
 
-        $pengaturan = PengaturanJamKerja::query()->first();
-        if (! $pengaturan) {
-            throw ValidationException::withMessages([
-                'jam_kerja' => 'Pengaturan jam kerja belum tersedia. Hubungi admin.',
-            ]);
-        }
-
-        $zonaWaktu = $pengaturan->zona_waktu ?: config('app.timezone');
+        $zonaWaktu = $this->jadwalShift->zonaWaktu();
         $waktuSekarang = Carbon::now($zonaWaktu);
         $tanggal = $waktuSekarang->toDateString();
         $penggunaId = $request->user()->id;
 
-        if (! $pengaturan->bekerjaPada($waktuSekarang)) {
+        $hariLibur = $this->jadwalShift->hariLibur($tanggal);
+        if ($hariLibur) {
             throw ValidationException::withMessages([
-                'presensi' => 'Hari ini bukan jadwal hari kerja kantor. Kamu tidak perlu melakukan presensi.',
+                'presensi' => 'Presensi ditutup hari ini karena '.$hariLibur->nama.'.',
             ]);
         }
 
         if ($aksi === 'masuk') {
-            $jamMasukHariIni = Carbon::parse($tanggal.' '.$pengaturan->jam_masuk, $zonaWaktu);
-
-            if ($waktuSekarang->lt($jamMasukHariIni)) {
+            if ($this->jadwalShift->semuaJadwal()->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'presensi' => 'Presensi masuk belum dibuka. Kamu baru bisa melakukan presensi mulai pukul '.$jamMasukHariIni->format('H:i').'.',
+                    'jam_kerja' => 'Pengaturan shift kerja belum tersedia. Hubungi admin.',
                 ]);
             }
 
@@ -83,8 +79,24 @@ class PresensiController extends Controller
                 ]);
             }
 
-            $batasTerlambat = Carbon::parse($tanggal.' '.$pengaturan->jam_masuk, $zonaWaktu)
-                ->addMinutes((int) $pengaturan->toleransi_menit);
+            $shift = $this->jadwalShift->shiftUntukMasuk($waktuSekarang);
+            if (! $shift) {
+                $shiftBerikutnya = $this->jadwalShift->shiftBerikutnya($waktuSekarang);
+
+                if (! $this->jadwalShift->hariKerja($tanggal)) {
+                    $pesan = 'Hari ini bukan jadwal hari kerja kantor. Kamu tidak perlu melakukan presensi.';
+                } elseif ($shiftBerikutnya) {
+                    $jamBuka = $this->jadwalShift->jamMasuk($tanggal, $shiftBerikutnya)->format('H:i');
+                    $pesan = 'Presensi masuk belum dibuka. Shift '.ucfirst($shiftBerikutnya->jenis_shift).' dimulai pukul '.$jamBuka.'.';
+                } else {
+                    $pesan = 'Presensi masuk hari ini sudah ditutup.';
+                }
+
+                throw ValidationException::withMessages(['presensi' => $pesan]);
+            }
+
+            $batasTerlambat = $this->jadwalShift->jamMasuk($tanggal, $shift)
+                ->addMinutes((int) $shift->toleransi_menit);
             $menitTerlambat = $waktuSekarang->greaterThan($batasTerlambat)
                 ? (int) $batasTerlambat->diffInMinutes($waktuSekarang)
                 : 0;
@@ -92,7 +104,8 @@ class PresensiController extends Controller
             try {
                 $presensi = Presensi::query()->create([
                     'pengguna_id' => $penggunaId,
-                    'pengaturan_jam_kerja_id' => $pengaturan->id,
+                    'pengaturan_jam_kerja_id' => $shift->id,
+                    'jenis_shift' => $shift->jenis_shift,
                     'tanggal' => $tanggal,
                     'waktu_masuk' => $waktuSekarang,
                     'latitude_masuk' => $data['latitude'],
@@ -115,6 +128,7 @@ class PresensiController extends Controller
                 'waktu' => $presensi->waktu_masuk->format('H:i'),
                 'status' => $presensi->status_kehadiran,
                 'menit_terlambat' => $presensi->menit_terlambat,
+                'shift' => ucfirst($shift->jenis_shift),
             ]);
         }
 
@@ -129,9 +143,15 @@ class PresensiController extends Controller
             ]);
         }
 
-        $jamPulangHariIni = Carbon::parse($tanggal.' '.$pengaturan->jam_pulang, $zonaWaktu);
-        $batasPresensiPulang = $jamPulangHariIni->copy()
-            ->addMinutes((int) $pengaturan->batas_presensi_pulang_menit);
+        $shift = $this->jadwalShift->shiftUntukPresensi($presensi);
+        if (! $shift) {
+            throw ValidationException::withMessages([
+                'presensi' => 'Jadwal shift untuk presensi ini tidak ditemukan. Hubungi admin.',
+            ]);
+        }
+
+        $jamPulangHariIni = $this->jadwalShift->jamPulang($tanggal, $shift);
+        $batasPresensiPulang = $this->jadwalShift->batasPulang($tanggal, $shift);
 
         if ($waktuSekarang->lt($jamPulangHariIni)) {
             throw ValidationException::withMessages([
@@ -145,7 +165,6 @@ class PresensiController extends Controller
             ]);
         }
 
-        // Atomic conditional update: hanya request pertama yang dapat mengisi waktu pulang.
         $berhasilPulang = Presensi::query()
             ->whereKey($presensi->id)
             ->whereNull('waktu_pulang')

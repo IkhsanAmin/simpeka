@@ -1,14 +1,13 @@
 # Testing — SIMPEKA
 
-## 1. Ringkasan Hasil Audit
+## 1. Ringkasan Hasil Verifikasi
 
 | Item | Hasil |
 |---|---|
-| Perintah | `php artisan test` |
-| Tanggal verifikasi | 25 Desember 2026 |
+| Perintah | `php artisan test --compact` |
+| Tanggal verifikasi | 28 Desember 2026 |
 | Framework | PHPUnit `^12.5.12` |
-| Hasil | **146 passed, 684 assertions** |
-| Durasi | ±34,2 detik |
+| Hasil | **171 passed, 992 assertions** |
 | Database test | SQLite `:memory:` |
 | CI | GitHub Actions `Laravel Tests` (PHP 8.3) |
 
@@ -39,25 +38,28 @@
 
 ## 3. Sebaran Test per File
 
-Jumlah berikut berasal dari output PHPUnit saat audit.
+Jumlah berikut berasal dari `php artisan test --list-tests` pada verifikasi 28 Desember 2026.
 
 | File test | Jumlah test | Fokus |
 |---|---:|---|
 | `tests/Feature/AuthenticationTest.php` | 14 | Login, logout, kredensial salah, rate limit, akun nonaktif, role tidak valid, session regeneration, redirect |
 | `tests/Feature/DashboardDataTest.php` | 4 | Data dashboard admin dan karyawan |
 | `tests/Feature/ExampleTest.php` | 1 | Test contoh route dasar |
+| `tests/Feature/HariLiburTest.php` | 6 | CRUD hari libur, tutup/buka presensi hari ini, blokir presensi, data lama tetap, akses role |
 | `tests/Feature/KaryawanAccountDeactivationTest.php` | 1 | Penonaktifan akun karyawan |
 | `tests/Feature/KaryawanCutiTest.php` | 19 | Pengajuan cuti karyawan, validasi, bentrok, persetujuan/penolakan admin |
 | `tests/Feature/KaryawanEmploymentStatusTest.php` | 33 | CRUD/validasi status kepegawaian, riwayat, skors, aktivasi otomatis |
 | `tests/Feature/LaporanCutiTest.php` | 7 | Laporan cuti admin, filter, ekspor CSV |
-| `tests/Feature/LaporanPresensiTest.php` | 9 | Laporan presensi admin, filter, ekspor CSV |
+| `tests/Feature/LaporanPresensiTest.php` | 12 | Laporan presensi admin, filter tanggal/karyawan/shift, ringkasan, ekspor CSV |
 | `tests/Feature/MonitoringPresensiTest.php` | 19 | Monitoring harian, tandai tidak hadir, verifikasi lupa pulang |
-| `tests/Feature/PengaturanJamKerjaTest.php` | 7 | Validasi dan penyimpanan lokasi/jam kerja/hari kerja |
-| `tests/Feature/PresensiGpsTest.php` | 18 | Presensi masuk/pulang, radius, jam, hari kerja, keterlambatan, batas pulang |
-| `tests/Feature/RekamPresensiTest.php` | 3 | Rekam presensi admin dan filter default |
+| `tests/Feature/PengaturanJamKerjaTest.php` | 12 | Validasi/penyimpanan lokasi, dua shift, default shift lain, overlap, tengah malam, peringatan shift berjalan, hari kerja |
+| `tests/Feature/PresensiGpsTest.php` | 18 | Presensi masuk/pulang, radius, jam, hari kerja, keterlambatan, batas pulang, data shift |
+| `tests/Feature/RekamPresensiTest.php` | 4 | Rekam presensi admin, filter default, kolom shift |
 | `tests/Feature/RoleAccessTest.php` | 10 | Matriks akses guest/karyawan/admin, akun nonaktif |
+| `tests/Feature/ShiftAttendanceTest.php` | 6 | Jendela masuk/pulang per shift, batas tepat, jeda antar-shift, akhir pekan, presensi ganda lintas shift, edit jadwal langsung tanpa rekalkulasi |
+| `tests/Feature/ShiftMonitoringTest.php` | 4 | Cutoff shift terakhir, verifikasi lupa pulang per record, verifikasi tidak bergantung hari kerja sekarang, info shift dashboard |
 | `tests/Unit/ExampleTest.php` | 1 | Test contoh unit |
-| **Total** | **146** | **684 assertions** |
+| **Total** | **171** | **992 assertions** |
 
 Angka dapat berubah ketika test baru ditambahkan; perbarui tabel ini bila menjalankan audit berikutnya.
 
@@ -105,20 +107,22 @@ Tidak ada job untuk Pint, npm build, MySQL, browser/E2E, coverage threshold, ata
 ## 6. Hal yang Sudah Teruji dengan Baik
 
 - Aturan autentikasi dan pembatasan role/akun nonaktif.
-- Validasi dan alur presensi GPS sisi server: radius, hari kerja, jam masuk/pulang, toleransi keterlambatan, batas pulang, duplikasi.
+- Validasi dan alur presensi GPS sisi server: radius, hari libur, hari kerja, jam masuk/pulang, shift otomatis, toleransi keterlambatan, batas pulang, duplikasi.
+- Jadwal shift Pagi/Malam: default, validasi overlap dan tengah malam, shift lain otomatis, edit jadwal saat berjalan tanpa menghitung ulang record lama, satu presensi per hari lintas shift.
+- Hari libur: CRUD, tutup/buka presensi hari ini, blokir masuk/pulang, peringatan record lama, libur hanya satu hari, dan monitoring/dashboard.
 - Status kepegawaian, riwayat, skors, dan aktivasi otomatis (termasuk batas tanggal).
 - Pengajuan cuti, bentrok cuti, keputusan admin, dan hak akses.
-- Monitoring presensi: antrean tidak hadir, lupa pulang, batas waktu verifikasi.
-- Pengaturan lokasi/jam kerja/hari kerja.
-- Laporan presensi/cuti beserta filter dan keamanan ekspor CSV.
-- Data dashboard dan pembatasan akses route.
+- Monitoring presensi: antrean tidak hadir setelah shift terakhir, lupa pulang per shift, batas waktu verifikasi.
+- Pengaturan lokasi, dua shift, dan hari kerja.
+- Laporan presensi/cuti beserta filter (termasuk filter shift), kolom shift, dan keamanan ekspor CSV.
+- Data dashboard (termasuk info shift) dan pembatasan akses route.
 
 ## 7. Celah Pengujian
 
 | Celah | Dampak | Rekomendasi |
 |---|---|---|
 | Tidak ada test browser/E2E | Modal, focus trap, tombol presensi setelah JS berjalan, grafik, live clock, dan responsivitas tidak terverifikasi otomatis | Tambahkan Laravel Dusk/Playwright untuk alur kritis admin dan karyawan |
-| JavaScript tidak diuji unit | `admin-karyawan.js`, `karyawan-dashboard.js`, `admin-dashboard.js` dapat regresi tanpa terdeteksi | Ekstrak logika murni atau tambahkan test browser untuk perilaku penting |
+| JavaScript tidak diuji unit | `admin-karyawan.js`, `karyawan-dashboard.js`, `admin-dashboard.js`, `admin-monitoring-presensi.js` dapat regresi tanpa terdeteksi; tombol konfirmasi tutup/buka presensi dan hapus hari libur belum diuji browser | Ekstrak logika murni atau tambahkan test browser untuk perilaku penting |
 | Tidak ada test MySQL | Perbedaan `lockForUpdate`, constraint, dan tipe kolom tidak tertangkap | Sediakan job test terhadap MySQL 8 di CI sebelum/sesudah migrasi |
 | Tidak ada test konkurensi nyata | Race condition ganda (cuti/presensi) tidak disimulasikan paralel | Tambahkan test dengan dua koneksi/proses atau verifikasi constraint setelah pindah ke MySQL |
 | Tidak ada coverage threshold | Persentase dan garis yang belum teruji tidak diketahui | Aktifkan coverage di CI dengan driver seperti Xdebug/PCOV dan target yang disepakati |
@@ -132,11 +136,12 @@ Tidak ada job untuk Pint, npm build, MySQL, browser/E2E, coverage threshold, ata
 
 1. Tempatkan test fitur di `tests/Feature` dengan nama yang mencerminkan fitur; gunakan `RefreshDatabase`.
 2. Buat data dengan factory; jangan bergantung pada database lokal atau urutan eksekusi test lain.
-3. Gunakan `Carbon::setTestNow()` untuk skenario batas waktu presensi, aktivasi skors, dan tanggal pengajuan. Ingat bahwa perilaku zona waktu bisa berbeda antara `now()` dan `now($zona_waktu)`; uji keduanya bila menyentuh perbaikan zona waktu.
-4. Uji jalur sukses, validasi, otorisasi (guest/karyawan/admin), akun nonaktif, dan efek samping database.
-5. Untuk endpoint presensi JSON, kirim header `Accept: application/json`, `postJson(...)`, dan periksa struktur `message`, `waktu`, `status`, `errors`.
-6. Untuk aksi yang dilindungi CSRF, test Laravel secara default menonaktifkan middleware CSRF? **Belum diverifikasi** pada suite ini; bila menguji 419, aktifkan middleware sesuai dokumentasi Laravel.
-7. Jangan memakai `sleep()` untuk menunggu rate limiter; gunakan manipulasi waktu/limiter atau `travel()`.
-8. Jalankan seluruh suite sebelum menyatakan selesai; jangan menghapus atau melemahkan test untuk membuat kode lulus.
+3. Gunakan `Carbon::setTestNow()` untuk skenario batas waktu presensi, shift, hari libur, aktivasi skors, dan tanggal pengajuan; reset di `tearDown` bila perlu. Ingat bahwa perilaku zona waktu bisa berbeda antara `now()` dan `now($zona_waktu)`; uji keduanya bila menyentuh perbaikan zona waktu.
+4. Untuk skenario shift, buat record `pengaturan_jam_kerja` dengan `jenis_shift` `pagi`/`malam` (helper di test yang ada) atau gunakan `JadwalShiftService::defaultShift()`; pastikan `hari_kerja` mencakup hari yang diuji dan `setTestNow` memakai zona yang sama dengan jadwal.
+5. Uji jalur sukses, validasi, otorisasi (guest/karyawan/admin), akun nonaktif, dan efek samping database.
+6. Untuk endpoint presensi JSON, kirim header `Accept: application/json`, `postJson(...)`, dan periksa struktur `message`, `waktu`, `status`, `errors`.
+7. Untuk aksi yang dilindungi CSRF, test Laravel secara default menonaktifkan middleware CSRF? **Belum diverifikasi** pada suite ini; bila menguji 419, aktifkan middleware sesuai dokumentasi Laravel.
+8. Jangan memakai `sleep()` untuk menunggu rate limiter; gunakan manipulasi waktu/limiter atau `travel()`.
+9. Jalankan seluruh suite sebelum menyatakan selesai; jangan menghapus atau melemahkan test untuk membuat kode lulus.
 
 Referensi: [FEATURES.md](FEATURES.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).

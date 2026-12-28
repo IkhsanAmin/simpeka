@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PengaturanJamKerja;
 use App\Models\Pengguna;
 use App\Models\Presensi;
+use App\Services\JadwalShiftService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -13,13 +13,20 @@ use Illuminate\Validation\ValidationException;
 
 class MonitoringPresensiController extends Controller
 {
+    public function __construct(private readonly JadwalShiftService $jadwalShift)
+    {
+    }
+
     public function index()
     {
-        $pengaturan = PengaturanJamKerja::query()->first();
-        $zonaWaktu = $pengaturan?->zona_waktu ?: config('app.timezone');
+        $zonaWaktu = $this->jadwalShift->zonaWaktu();
         $waktuSekarang = Carbon::now($zonaWaktu);
         $tanggal = $waktuSekarang->toDateString();
         $tanggalTampilan = $waktuSekarang->locale('id')->translatedFormat('d F Y');
+        $hariLiburHariIni = $this->jadwalShift->hariLibur($tanggal);
+        $shiftHariIni = $this->jadwalShift->shiftKerjaPada($tanggal);
+        $hariKerja = $shiftHariIni->isNotEmpty();
+        $batasAkhirHari = $this->jadwalShift->batasAkhirHari($tanggal);
 
         $presensi = Presensi::with(['pengguna', 'verifikator'])
             ->whereDate('tanggal', $tanggal)
@@ -34,21 +41,29 @@ class MonitoringPresensiController extends Controller
             && $item->status_kehadiran !== 'Lupa Presensi Pulang'
         )->count();
 
-        $jamPulang = $pengaturan
-            ? Carbon::parse($tanggal.' '.$pengaturan->jam_pulang, $zonaWaktu)
-            : null;
-        $batasPresensiPulang = $jamPulang?->copy()
-            ->addMinutes((int) ($pengaturan?->batas_presensi_pulang_menit ?? 60));
+        $sudahLewatJamPulang = ! $hariLiburHariIni
+            && $hariKerja
+            && $batasAkhirHari !== null
+            && $waktuSekarang->greaterThanOrEqualTo($batasAkhirHari);
 
-        $hariKerja = $pengaturan !== null && $pengaturan->bekerjaPada($waktuSekarang);
-        $sudahLewatJamPulang = $hariKerja
-            && $batasPresensiPulang !== null
-            && $waktuSekarang->greaterThanOrEqualTo($batasPresensiPulang);
-        $perluVerifikasiPulang = $presensi->filter(fn ($item) => $item->waktu_masuk
-            && ! $item->waktu_pulang
-            && $item->status_kehadiran !== 'Lupa Presensi Pulang'
-        )->values();
+        $perluVerifikasiPulang = collect();
 
+        if (! $hariLiburHariIni) {
+            $perluVerifikasiPulang = $presensi->filter(function ($item) use ($waktuSekarang, $tanggal) {
+                if (! $item->waktu_masuk
+                    || $item->waktu_pulang
+                    || $item->status_kehadiran === 'Lupa Presensi Pulang') {
+                    return false;
+                }
+
+                $shift = $this->jadwalShift->shiftUntukPresensi($item);
+
+                return $shift !== null
+                    && $waktuSekarang->greaterThanOrEqualTo($this->jadwalShift->batasPulang($tanggal, $shift));
+            })->values();
+        }
+
+        $adaPresensiBelumPulang = $belumPulang > 0;
         $perluVerifikasi = collect();
 
         if ($sudahLewatJamPulang) {
@@ -76,14 +91,15 @@ class MonitoringPresensiController extends Controller
             'totalPresensi',
             'totalTerlambat',
             'belumPulang',
-            'pengaturan',
-            'jamPulang',
-            'batasPresensiPulang',
             'hariKerja',
             'sudahLewatJamPulang',
             'perluVerifikasi',
             'perluVerifikasiPulang',
-            'tanggalTampilan'
+            'tanggalTampilan',
+            'hariLiburHariIni',
+            'shiftHariIni',
+            'batasAkhirHari',
+            'adaPresensiBelumPulang'
         ));
     }
 
@@ -100,33 +116,39 @@ class MonitoringPresensiController extends Controller
             'catatan_verifikasi' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $pengaturan = PengaturanJamKerja::query()->first();
-        if (! $pengaturan) {
+        $zonaWaktu = $this->jadwalShift->zonaWaktu();
+        $waktuSekarang = Carbon::now($zonaWaktu);
+        $tanggal = $waktuSekarang->toDateString();
+        $hariLiburHariIni = $this->jadwalShift->hariLibur($tanggal);
+
+        if ($hariLiburHariIni) {
             throw ValidationException::withMessages([
-                'presensi' => 'Pengaturan jam kerja belum tersedia.',
+                'presensi' => 'Presensi ditutup hari ini karena '.$hariLiburHariIni->nama.'.',
             ]);
         }
 
-        $zonaWaktu = $pengaturan->zona_waktu ?: config('app.timezone');
-        $waktuSekarang = Carbon::now($zonaWaktu);
-        $tanggal = $waktuSekarang->toDateString();
-        $jamPulang = Carbon::parse($tanggal.' '.$pengaturan->jam_pulang, $zonaWaktu);
-        $batasPresensiPulang = $jamPulang->copy()
-            ->addMinutes((int) $pengaturan->batas_presensi_pulang_menit);
+        if ($this->jadwalShift->semuaJadwal()->isEmpty()) {
+            throw ValidationException::withMessages([
+                'presensi' => 'Pengaturan shift kerja belum tersedia.',
+            ]);
+        }
 
-        if (! $pengaturan->bekerjaPada($waktuSekarang)) {
+        $shiftTerakhir = $this->jadwalShift->shiftTerakhir($tanggal);
+        $batasAkhirHari = $this->jadwalShift->batasAkhirHari($tanggal);
+
+        if (! $shiftTerakhir || ! $batasAkhirHari) {
             throw ValidationException::withMessages([
                 'presensi' => 'Tanggal ini bukan hari kerja sesuai pengaturan kantor.',
             ]);
         }
 
-        if ($waktuSekarang->lt($batasPresensiPulang)) {
+        if ($waktuSekarang->lt($batasAkhirHari)) {
             throw ValidationException::withMessages([
-                'presensi' => 'Verifikasi ketidakhadiran hanya tersedia setelah batas presensi pulang berakhir pada pukul '.$batasPresensiPulang->format('H:i').'.',
+                'presensi' => 'Verifikasi ketidakhadiran hanya tersedia setelah shift terakhir selesai pada pukul '.$batasAkhirHari->format('H:i').'.',
             ]);
         }
 
-        DB::transaction(function () use ($pengguna, $pengaturan, $waktuSekarang, $tanggal, $validated) {
+        DB::transaction(function () use ($pengguna, $shiftTerakhir, $waktuSekarang, $tanggal, $validated) {
             Pengguna::query()->whereKey($pengguna->id)->lockForUpdate()->firstOrFail();
 
             if (Presensi::query()->where('pengguna_id', $pengguna->id)->whereDate('tanggal', $tanggal)->exists()) {
@@ -161,7 +183,8 @@ class MonitoringPresensiController extends Controller
 
             Presensi::query()->create([
                 'pengguna_id' => $pengguna->id,
-                'pengaturan_jam_kerja_id' => $pengaturan->id,
+                'pengaturan_jam_kerja_id' => $shiftTerakhir->id,
+                'jenis_shift' => null,
                 'tanggal' => $tanggal,
                 'waktu_masuk' => null,
                 'waktu_pulang' => null,
@@ -188,23 +211,14 @@ class MonitoringPresensiController extends Controller
             'catatan_verifikasi' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $pengaturan = PengaturanJamKerja::query()->first();
-        if (! $pengaturan) {
-            throw ValidationException::withMessages([
-                'presensi' => 'Pengaturan jam kerja belum tersedia.',
-            ]);
-        }
-
-        $zonaWaktu = $pengaturan->zona_waktu ?: config('app.timezone');
+        $zonaWaktu = $this->jadwalShift->zonaWaktu();
         $waktuSekarang = Carbon::now($zonaWaktu);
         $tanggal = $waktuSekarang->toDateString();
-        $jamPulang = Carbon::parse($tanggal.' '.$pengaturan->jam_pulang, $zonaWaktu);
-        $batasPresensiPulang = $jamPulang->copy()
-            ->addMinutes((int) $pengaturan->batas_presensi_pulang_menit);
+        $hariLiburHariIni = $this->jadwalShift->hariLibur($tanggal);
 
-        if (! $pengaturan->bekerjaPada($waktuSekarang) || $waktuSekarang->lt($batasPresensiPulang)) {
+        if ($hariLiburHariIni) {
             throw ValidationException::withMessages([
-                'presensi' => 'Verifikasi lupa presensi pulang hanya tersedia setelah batas presensi pulang berakhir pada pukul '.$batasPresensiPulang->format('H:i').'.',
+                'presensi' => 'Presensi ditutup hari ini karena '.$hariLiburHariIni->nama.'.',
             ]);
         }
 
@@ -222,6 +236,20 @@ class MonitoringPresensiController extends Controller
             ) {
                 throw ValidationException::withMessages([
                     'presensi' => 'Catatan presensi ini tidak memenuhi syarat verifikasi lupa presensi pulang.',
+                ]);
+            }
+
+            $shift = $this->jadwalShift->shiftUntukPresensi($presensiTerkunci);
+            if (! $shift) {
+                throw ValidationException::withMessages([
+                    'presensi' => 'Jadwal shift untuk presensi ini tidak ditemukan.',
+                ]);
+            }
+
+            $batasPresensiPulang = $this->jadwalShift->batasPulang($tanggal, $shift);
+            if ($waktuSekarang->lt($batasPresensiPulang)) {
+                throw ValidationException::withMessages([
+                    'presensi' => 'Verifikasi lupa presensi pulang hanya tersedia setelah batas presensi pulang berakhir pada pukul '.$batasPresensiPulang->format('H:i').'.',
                 ]);
             }
 

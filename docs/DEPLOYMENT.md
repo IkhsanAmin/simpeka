@@ -32,7 +32,7 @@ flowchart LR
 - **PHP**: 8.3+ (`composer.json` membutuhkan `^8.3`), plus ekstensi aplikasi dan `pdo_mysql` bila memakai MySQL.
 - **Database**: MySQL 8/InnoDB disarankan untuk produksi multi-pengguna; SQLite hanya untuk trafik tulis rendah satu server. Lihat [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
 - **HTTPS wajib**: Geolocation API browser hanya aktif pada secure context (`https://` atau `localhost`); cookie sesi juga perlu `Secure`.
-- **Scheduler**: cron tiap menit; jadwal bisnis saat ini hanya `karyawan:akhiri-skors` pukul `00:05` dengan `withoutOverlapping()`.
+- **Scheduler**: cron tiap menit; jadwal bisnis saat ini hanya `karyawan:akhiri-skors` pukul `00:05` dengan `withoutOverlapping()`. Shift Pagi/Malam dan jendela presensi tidak memakai cron; semuanya dihitung dari waktu request.
 - **Queue worker**: belum diperlukan; siapkan supervisor bila fitur antrean ditambahkan.
 
 ## 3. Environment Production
@@ -180,7 +180,8 @@ Apache: arahkan `DocumentRoot` ke `.../public`; pastikan `.htaccess`/`AllowOverr
 - [ ] Document root ke `public/`; `.env`, `database/`, `storage/`, `vendor/` tidak terekspos.
 - [ ] Database production terpisah, user least-privilege, backup otomatis berjalan.
 - [ ] Semua migrasi `Ran`; admin awal dibuat; `SIMPEKA_ADMIN_*` bootstrap sudah tidak diperlukan.
-- [ ] Pengaturan Kantor (koordinat, radius, jam kerja, hari kerja) sudah diisi dan diuji di HTTPS.
+- [ ] Pengaturan Kantor (koordinat, radius, shift `pagi` dan `malam`, zona waktu, hari kerja) sudah diisi dan diuji di HTTPS; jendela operasional tidak tumpang tindih dan hari libur sudah ditinjau.
+- [ ] Migrasi 28 Desember (`jenis_shift` pada presensi/pengaturan dan tabel `hari_libur`) sudah berjalan di staging/production; backup tersedia sebelum migrasi database berisi data lama (lihat [DATABASE.md](DATABASE.md)).
 - [ ] Cron scheduler aktif dan `GET /up` dipantau.
 - [ ] Log tidak berisi data sensitif; rotasi log dan backup diuji.
 - [ ] Bila memakai MySQL, seluruh test/smoke test lulus; lihat [MIGRATION_PLAN.md](MIGRATION_PLAN.md).

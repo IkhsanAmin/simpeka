@@ -14,8 +14,52 @@
 
 @include('admin.partials.flash-alerts', [
     'successClass' => 'admin-monitoring-alert admin-monitoring-alert--success',
+    'warningClass' => 'admin-monitoring-alert admin-monitoring-alert--warning',
     'errorClass' => 'admin-monitoring-alert admin-monitoring-alert--error',
 ])
+
+@php
+    $konfirmasiTutup = 'Tutup presensi untuk seluruh karyawan hari ini? Semua presensi masuk dan pulang akan diblokir sampai presensi dibuka kembali.';
+    if ($presensi->isNotEmpty()) {
+        $konfirmasiTutup .= ' Perhatian: sudah ada '.$presensi->count().' catatan presensi hari ini; catatan lama tetap disimpan dan tidak dihapus otomatis.';
+    }
+@endphp
+
+<div class="panel admin-monitoring-panel admin-monitoring-panel--spaced">
+    @if ($hariLiburHariIni)
+        <div class="admin-monitoring-holiday">
+            <div>
+                <h2>Presensi ditutup hari ini</h2>
+                <p class="muted">Hari ini libur: {{ $hariLiburHariIni->nama }}. Karyawan tidak dapat melakukan presensi masuk maupun pulang.</p>
+            </div>
+            <form action="{{ route('admin.presensi.buka-hari-ini') }}" method="POST"
+                  data-confirm="Buka kembali presensi hari ini?">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="admin-monitoring-button admin-monitoring-button--reopen">
+                    Buka Kembali Presensi Hari Ini
+                </button>
+            </form>
+        </div>
+    @else
+        <div class="admin-monitoring-section-heading">
+            <div>
+                <h2>Kontrol Presensi Hari Ini</h2>
+                <p class="muted">Gunakan untuk menutup presensi mendadak pada hari ini. Penutupan hanya berlaku hari ini dan jadwal berikutnya berjalan otomatis.</p>
+            </div>
+            <form action="{{ route('admin.presensi.tutup-hari-ini') }}" method="POST"
+                  data-confirm="{{ $konfirmasiTutup }}">
+                @csrf
+                <button type="submit" class="admin-monitoring-button admin-monitoring-button--danger">
+                    Tutup Presensi Hari Ini
+                </button>
+            </form>
+        </div>
+        @if ($presensi->isNotEmpty())
+            <p class="admin-monitoring-existing-note">Sudah ada {{ $presensi->count() }} catatan presensi hari ini. Jika presensi ditutup, catatan tersebut tetap disimpan.</p>
+        @endif
+    @endif
+</div>
 
 <div class="stats-grid">
     @include('admin.partials.monitoring-stat', ['label' => 'Total Presensi', 'value' => $totalPresensi])
@@ -27,20 +71,26 @@
     <div class="admin-monitoring-section-heading">
         <div>
             <h2>Perlu Verifikasi</h2>
-            <p class="muted">Karyawan yang belum memiliki presensi setelah batas akhir presensi pulang.</p>
+            <p class="muted">Karyawan yang belum memiliki presensi setelah shift terakhir hari ini selesai.</p>
         </div>
-        @if ($jamPulang)
-            <span class="admin-monitoring-time">Jam pulang {{ $jamPulang->format('H:i') }} · Batas {{ $batasPresensiPulang->format('H:i') }}</span>
+        @if ($shiftHariIni->isNotEmpty())
+            <span class="admin-monitoring-time">
+                Shift hari ini:
+                {{ $shiftHariIni->map(fn ($shift) => ucfirst($shift->jenis_shift).' '.substr($shift->jam_masuk, 0, 5).'–'.substr($shift->jam_pulang, 0, 5))->join(' · ') }}
+                @if ($batasAkhirHari)
+                    · Batas {{ $batasAkhirHari->format('H:i') }}
+                @endif
+            </span>
         @endif
     </div>
 
-    @if (!$pengaturan)
-        <p class="muted">Pengaturan jam kerja belum tersedia.</p>
-    @elseif (!$hariKerja)
-        <p class="muted">Hari ini bukan jadwal kerja kantor. Tidak ada karyawan yang perlu diverifikasi.</p>
+    @if ($hariLiburHariIni)
+        <p class="muted">Presensi ditutup hari ini. Tidak ada daftar ketidakhadiran yang perlu diverifikasi.</p>
+    @elseif ($shiftHariIni->isEmpty())
+        <p class="muted">Hari ini bukan jadwal kerja kantor atau pengaturan shift belum tersedia. Tidak ada karyawan yang perlu diverifikasi.</p>
     @elseif (!$sudahLewatJamPulang)
         <p class="muted">
-            Daftar ini akan muncul setelah batas presensi pulang berakhir pada pukul {{ $batasPresensiPulang->format('H:i') }}.
+            Daftar ini akan muncul setelah shift terakhir selesai dan batas presensi pulang berakhir pada pukul {{ $batasAkhirHari?->format('H:i') }}.
         </p>
     @elseif ($perluVerifikasi->isEmpty())
         <p class="muted">Tidak ada karyawan yang perlu diverifikasi hari ini.</p>
@@ -95,18 +145,23 @@
 <div class="panel admin-monitoring-panel admin-monitoring-panel--spaced">
     <div class="admin-monitoring-subheading">
         <h2>Belum Presensi Pulang</h2>
-        <p class="muted">Karyawan yang sudah presensi masuk tetapi belum mencatat presensi pulang setelah batas akhir presensi pulang.</p>
+        <p class="muted">Karyawan yang sudah presensi masuk tetapi belum mencatat presensi pulang setelah batas akhir shift masing-masing berakhir.</p>
     </div>
-    @if (!$sudahLewatJamPulang)
-        <p class="muted">Verifikasi tersedia setelah batas presensi pulang {{ $batasPresensiPulang?->format('H:i') ?? '' }}.</p>
+    @if ($hariLiburHariIni)
+        <p class="muted">Presensi ditutup hari ini. Verifikasi lupa pulang tidak tersedia.</p>
     @elseif ($perluVerifikasiPulang->isEmpty())
-        <p class="muted">Tidak ada presensi pulang yang perlu diverifikasi.</p>
+        <p class="muted">
+            {{ $adaPresensiBelumPulang
+                ? 'Verifikasi tersedia setelah batas presensi pulang shift masing-masing berakhir.'
+                : 'Tidak ada presensi pulang yang perlu diverifikasi.' }}
+        </p>
     @else
         <div class="admin-monitoring-table-wrap">
             <table class="admin-monitoring-table admin-monitoring-table--forgotten">
                 <thead>
                     <tr>
                         <th>Nama Karyawan</th>
+                        <th>Shift</th>
                         <th>Jam Masuk</th>
                         <th>Status</th>
                         <th>Verifikasi Admin</th>
@@ -116,6 +171,7 @@
                 @foreach ($perluVerifikasiPulang as $item)
                     <tr>
                         <td>{{ $item->pengguna?->nama ?? 'Akun tidak tersedia' }}</td>
+                        <td>{{ $item->label_shift }}</td>
                         <td>{{ $item->waktu_masuk?->format('H:i') ?? '—' }}</td>
                         <td><span class="admin-monitoring-status admin-monitoring-status--warning">Belum Presensi Pulang</span></td>
                         <td>
@@ -155,6 +211,7 @@
                     <tr>
                         <th>No.</th>
                         <th>Nama Karyawan</th>
+                        <th>Shift</th>
                         <th>Jam Masuk</th>
                         <th>Jam Pulang</th>
                         <th>Status</th>
@@ -166,6 +223,7 @@
                         <tr>
                             <td>{{ $loop->iteration }}</td>
                             <td>{{ $item->pengguna?->nama ?? 'Akun tidak tersedia' }}</td>
+                            <td>{{ $item->label_shift }}</td>
                             <td>{{ $item->waktu_masuk?->format('H:i') ?? '-' }}</td>
                             <td>{{ $item->waktu_pulang?->format('H:i') ?? '-' }}</td>
                             <td>

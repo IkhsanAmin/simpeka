@@ -2,9 +2,9 @@
 
 SIMPEKA (Sistem Informasi Manajemen Presensi Karyawan) adalah aplikasi web internal berbasis Laravel untuk mengelola kehadiran karyawan berbasis lokasi (GPS), pengajuan cuti/izin, status kepegawaian, monitoring, dan pelaporan presensi.
 
-Dokumentasi ini disusun dari audit langsung terhadap source code, migration, konfigurasi, isi database lokal, riwayat Git, dan hasil eksekusi test pada 25 Desember 2026. Tidak ada source code aplikasi yang diubah.
+Dokumentasi ini disusun dari audit langsung terhadap source code, migration, konfigurasi, isi database lokal, riwayat Git, dan hasil eksekusi test pada 25 Desember 2026, lalu diperbarui 28 Desember 2026 setelah implementasi shift Pagi/Malam dan hari libur (status detail di [CHANGELOG.md](CHANGELOG.md)). Angka dan kondisi data pada dokumen bertanggal audit dipertahankan sebagai catatan historis.
 
-> **Status verifikasi:** Test suite lokal lulus **146 test / 684 assertion**. Aplikasi belum memiliki konfigurasi production, CI deployment, maupun dokumentasi operasional di dalam repository sebelum dokumen ini dibuat.
+> **Status verifikasi (28 Desember 2026):** Test suite lokal lulus **171 test / 992 assertion**. Database lokal telah menjalankan 20 migration. Aplikasi belum memiliki konfigurasi production atau CI deployment.
 
 ## Ringkasan
 
@@ -15,7 +15,7 @@ Dokumentasi ini disusun dari audit langsung terhadap source code, migration, kon
 | Frontend | Blade + CSS/JS statis di `public/` |
 | Database | SQLite (`database/database.sqlite`) |
 | Autentikasi | Session guard `web`, tabel `pengguna`, role `admin` / `karyawan` |
-| Testing | PHPUnit 12 (`php artisan test`) — 146 test lulus |
+| Testing | PHPUnit 12 (`php artisan test`) — 171 test lulus, 992 assertion |
 | API publik | Tidak tersedia; hanya endpoint internal JSON untuk presensi |
 
 ## Fitur Utama
@@ -24,11 +24,12 @@ Dokumentasi ini disusun dari audit langsung terhadap source code, migration, kon
 - Manajemen karyawan: tambah, cari/filter, detail, ubah data, ubah password, nonaktifkan akun.
 - Status kepegawaian: `Aktif`, `Skors`, `Resign`, `Diberhentikan`, `Kontrak Berakhir` beserta riwayat.
 - Skors dengan aktivasi kembali otomatis setelah tanggal akhir skors.
-- Pengaturan kantor: koordinat, radius GPS, jam kerja, toleransi keterlambatan, zona waktu, hari kerja.
-- Presensi masuk/pulang berbasis GPS dengan validasi radius di server, geofence, keterlambatan, dan pencegahan duplikasi.
-- Monitoring presensi admin: penetapan `Tidak Hadir` dan verifikasi `Lupa Presensi Pulang` setelah batas waktu pulang.
+- Pengaturan kantor: koordinat, radius GPS, dua shift `pagi`/`malam` (jam, toleransi, batas pulang, zona waktu, hari kerja), serta hari libur manual per tanggal.
+- Presensi masuk/pulang berbasis GPS dengan shift otomatis, validasi radius di server, geofence, keterlambatan, hari libur, dan pencegahan duplikasi.
+- Tutup/buka kembali presensi hari ini untuk seluruh karyawan tanpa menghapus record lama.
+- Monitoring presensi admin: penetapan `Tidak Hadir` setelah shift terakhir dan verifikasi `Lupa Presensi Pulang` per shift, dengan kolom shift.
 - Pengajuan cuti/izin oleh karyawan dan persetujuan/penolakan oleh admin.
-- Laporan presensi dan cuti dengan filter serta ekspor CSV kompatibel Excel.
+- Laporan presensi (termasuk filter shift) dan cuti dengan ekspor CSV kompatibel Excel.
 - Dashboard admin dan dashboard karyawan dengan data langsung dari database.
 
 ## Teknologi
@@ -56,7 +57,7 @@ php artisan simpeka:admin   # buat admin awal dari variabel SIMPEKA_ADMIN_* di .
 php artisan serve
 ```
 
-`npm install` dan `npm run build` tidak diperlukan untuk tampilan saat ini karena view memuat aset dari `public/css` dan `public/js` secara langsung. Buka `http://localhost:8000`, login sebagai admin, lalu atur **Pengaturan Kantor** (koordinat, radius, jam kerja, hari kerja) sebelum karyawan dapat melakukan presensi.
+`npm install` dan `npm run build` tidak diperlukan untuk tampilan saat ini karena view memuat aset dari `public/css` dan `public/js` secara langsung. Buka `http://localhost:8000`, login sebagai admin, lalu atur **Pengaturan Kantor** (koordinat, radius, shift `pagi` dan `malam`, hari kerja, zona waktu) sebelum karyawan dapat melakukan presensi. Hari libur dapat ditambahkan di halaman yang sama.
 
 Panduan lengkap: [SETUP.md](SETUP.md).
 

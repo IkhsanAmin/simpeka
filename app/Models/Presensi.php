@@ -14,6 +14,7 @@ class Presensi extends Model
     protected $fillable = [
         'pengguna_id',
         'pengaturan_jam_kerja_id',
+        'jenis_shift',
         'tanggal',
         'waktu_masuk',
         'waktu_pulang',
@@ -58,5 +59,18 @@ class Presensi extends Model
     public function verifikator()
     {
         return $this->belongsTo(Pengguna::class, 'diverifikasi_oleh');
+    }
+
+    public function getLabelShiftAttribute(): string
+    {
+        if ($this->status_kehadiran === 'Tidak Hadir' && ! $this->waktu_masuk) {
+            return 'Tanpa shift';
+        }
+
+        return match ($this->jenis_shift) {
+            'pagi' => 'Pagi',
+            'malam' => 'Malam',
+            default => 'Tanpa shift',
+        };
     }
 }

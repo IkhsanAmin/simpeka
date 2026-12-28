@@ -19,8 +19,8 @@ flowchart TB
     end
 
     subgraph Domain["Domain / Service"]
-        Models[Eloquent Models\nPengguna, Presensi, Cuti,\nPengaturan*, Riwayat*]
-        Service[SkorsService]
+        Models[Eloquent Models\nPengguna, Presensi, Cuti,\nPengaturan*, Riwayat*, HariLibur]
+        Service[SkorsService\nJadwalShiftService]
         Commands[Console Commands\nsimpeka:admin, karyawan:akhiri-skors]
         Schedule[routes/console.php\nSchedule]
     end
@@ -54,6 +54,7 @@ simpeka/
 │   │   │   ├── PresensiController.php
 │   │   │   ├── Admin/
 │   │   │   │   ├── CutiController.php
+│   │   │   │   ├── HariLiburController.php
 │   │   │   │   ├── KaryawanController.php
 │   │   │   │   ├── LaporanController.php
 │   │   │   │   ├── MonitoringPresensiController.php
@@ -61,9 +62,11 @@ simpeka/
 │   │   │   │   └── RekamPresensiController.php
 │   │   │   └── Karyawan/CutiController.php
 │   │   └── Middleware/EnsureRole.php
-│   ├── Models/                          # 7 model domain
+│   ├── Models/                          # 8 model domain
 │   ├── Providers/AppServiceProvider.php # kosong (tidak ada binding)
-│   └── Services/SkorsService.php
+│   └── Services/
+│       ├── JadwalShiftService.php       # resolusi shift, libur, jendela waktu
+│       └── SkorsService.php
 ├── bootstrap/app.php                    # alias middleware 'role', health '/up'
 ├── config/
 │   ├── auth.php                         # guard web -> provider pengguna
@@ -72,10 +75,10 @@ simpeka/
 ├── database/
 │   ├── database.sqlite
 │   ├── factories/PenggunaFactory.php
-│   ├── migrations/                      # 18 file migration
+│   ├── migrations/                      # 20 file migration
 │   └── seeders/                         # kosong (tanpa kredensial)
 ├── public/
-│   ├── css/                             # 11 file CSS per halaman/fitur
+│   ├── css/                             # 12 file CSS per halaman/fitur
 │   └── js/                              # 4 file JS
 ├── resources/
 │   ├── css/app.css, js/app.js           # scaffold Vite tidak dipakai
@@ -86,10 +89,10 @@ simpeka/
 │       ├── karyawan/dashboard.blade.php # 4 halaman karyawan dalam 1 view
 │       └── welcome.blade.php            # scaffold tidak dipakai
 ├── routes/
-│   ├── web.php                          # 30 route
+│   ├── web.php                          # 37 route
 │   └── console.php                      # jadwal harian skors
 ├── tests/
-│   ├── Feature/                         # 13 file test fitur
+│   ├── Feature/                         # 16 file test fitur
 │   └── Unit/ExampleTest.php
 └── .github/workflows/tests.yml
 ```
@@ -99,15 +102,17 @@ simpeka/
 | Modul | Controller/Service | Model utama | View |
 |---|---|---|---|
 | Autentikasi | `AuthController` | `Pengguna` | `auth/login.blade.php` |
-| Dashboard | `DashboardController` (`admin`, `karyawan`) | `Presensi`, `Cuti`, `Pengguna`, `Pengaturan*` | `admin/dashboard`, `karyawan/dashboard` |
-| Presensi karyawan | `PresensiController` | `Presensi`, `PengaturanLokasi`, `PengaturanJamKerja` | `karyawan/dashboard` (mode presensi) |
+| Dashboard | `DashboardController` (`admin`, `karyawan`) + `JadwalShiftService` | `Presensi`, `Cuti`, `Pengguna`, `Pengaturan*`, `HariLibur` | `admin/dashboard`, `karyawan/dashboard` |
+| Presensi karyawan | `PresensiController` + `JadwalShiftService` | `Presensi`, `PengaturanLokasi`, `PengaturanJamKerja`, `HariLibur` | `karyawan/dashboard` (mode presensi) |
 | Karyawan (admin) | `Admin\KaryawanController` | `Pengguna`, `RiwayatSkors`, `RiwayatStatusKepegawaian` | `admin/karyawan/*` |
 | Cuti (admin) | `Admin\CutiController` | `Cuti` | `admin/cuti/index` |
 | Cuti (karyawan) | `Karyawan\CutiController` | `Cuti`, `Pengguna` | `karyawan/dashboard` (mode cuti) |
-| Monitoring | `Admin\MonitoringPresensiController` | `Presensi`, `Pengguna`, `Cuti` | `admin/monitoring-presensi/index` |
-| Rekam presensi | `Admin\RekamPresensiController` | `Presensi` | `admin/rekam-presensi/index` |
+| Monitoring | `Admin\MonitoringPresensiController` + `JadwalShiftService` | `Presensi`, `Pengguna`, `Cuti`, `HariLibur` | `admin/monitoring-presensi/index` |
+| Rekam presensi | `Admin\RekamPresensiController` | `Presensi`, `Pengguna` | `admin/rekam-presensi/index` |
 | Laporan | `Admin\LaporanController` | `Presensi`, `Cuti` | `admin/laporan/index`, `cuti` |
-| Pengaturan | `Admin\PengaturanController` | `PengaturanLokasi`, `PengaturanJamKerja` | `admin/pengaturan/index` |
+| Pengaturan | `Admin\PengaturanController` + `JadwalShiftService` | `PengaturanLokasi`, `PengaturanJamKerja` | `admin/pengaturan/index` |
+| Hari libur & tutup presensi | `Admin\HariLiburController` + `JadwalShiftService` | `HariLibur`, `Presensi` | `admin/pengaturan/index`, `admin/dashboard` |
+| Shift otomatis | `JadwalShiftService` dipanggil controller | `PengaturanJamKerja`, `HariLibur`, `Presensi` | — |
 | Skors otomatis | `SkorsService` + command + schedule | `Pengguna`, `RiwayatStatusKepegawaian` | — |
 
 ## 4. Routing dan Middleware
@@ -165,17 +170,24 @@ sequenceDiagram
     participant B as Browser Karyawan
     participant G as Geolocation API
     participant P as PresensiController
+    participant S as JadwalShiftService
     participant DB as SQLite
     B->>G: getCurrentPosition()
     G-->>B: latitude, longitude
     B->>P: POST /karyawan/presensi/masuk (JSON + X-CSRF-TOKEN)
     P->>P: validasi koordinat
-    P->>DB: ambil pengaturan lokasi & jam kerja
-    P->>P: hitung Haversine, cek radius, hari kerja, jam
-    P->>DB: INSERT presensi (masuk) / atomic UPDATE (pulang)
-    P-->>B: JSON {message, waktu, status, menit_terlambat}
+    P->>DB: ambil pengaturan lokasi
+    P->>P: hitung Haversine, cek radius
+    P->>S: sekarang(), hariLibur(), jadwal
+    S->>DB: baca pengaturan_jam_kerja & hari_libur
+    S-->>P: shift aktif untuk masuk / alasan penolakan
+    P->>DB: cek duplikat hari ini, INSERT presensi (jadwal_id, jenis_shift)
+    P->>DB: pulang: atomic UPDATE whereNull(waktu_pulang)
+    P-->>B: JSON {message, waktu, status, menit_terlambat, shift}
     B->>B: tampilkan modal hasil
 ```
+
+Catatan: baik masuk maupun pulang menolak tanggal yang terdaftar di `hari_libur`. Saat pulang, jadwal diambil dari `jenis_shift` record presensi (fallback relasi `pengaturan_jam_kerja`) dan jam jadwal terbaru dipakai; tidak ada cron yang mengaktifkan/menutup shift.
 
 ### 5.3 Pengajuan Cuti
 
@@ -210,10 +222,10 @@ sequenceDiagram
 | MVC | Controller → Eloquent Model → Blade View |
 | Active Record | Eloquent model dengan relasi `hasMany`/`belongsTo` |
 | Middleware | `EnsureRole` untuk otorisasi berbasis peran |
-| Service layer (sederhana) | `SkorsService` untuk logika aktivasi skors |
+| Service layer (sederhana) | `SkorsService` untuk aktivasi skors; `JadwalShiftService` untuk resolusi dua shift, hari libur, jendela operasional, cutoff, dan zona waktu |
 | Transaction Script | Logika bisnis utama berada di method controller dengan `DB::transaction` |
-| Singleton config row | `pengaturan_lokasi` dan `pengaturan_jam_kerja` selalu record `id = 1`; `PengaturanLokasi::kantor()` = `find(1)` |
-| Snapshot reference | `presensi.pengaturan_jam_kerja_id` merujuk jadwal yang dipakai saat presensi dicatat |
+| Singleton config row | `pengaturan_lokasi` tetap satu record `id = 1` (`PengaturanLokasi::kantor()` = `find(1)`); `pengaturan_jam_kerja` memiliki maksimal dua baris unik berdasarkan `jenis_shift` (`pagi`, `malam`) |
+| Referensi jadwal (bukan snapshot penuh) | `presensi.pengaturan_jam_kerja_id` dan `presensi.jenis_shift` mencatat jadwal saat masuk; jam masuk/pulang dan batas verifikasi saat pulang mengikuti pengaturan shift terbaru, sedangkan `waktu_masuk`, `waktu_pulang`, dan `menit_terlambat` lama tidak dihitung ulang |
 | Optimistic/atomic guard | Update pulang atomik: `whereNull('waktu_pulang')->update(...)` dan cek affected rows |
 | Pessimistic lock | `lockForUpdate()` pada transaksi cuti, verifikasi monitoring, dan skors (efektif di MySQL/PostgreSQL; tidak berefek di SQLite) |
 | Streamed response | Ekspor CSV via `response()->streamDownload()` dan `chunk(500)` |
@@ -234,15 +246,17 @@ Tidak ditemukan pattern Repository, DTO, Event/Listener kustom, Policy, Form Req
 | JS modal karyawan | `public/js/admin-karyawan.js` | Fetch HTML modal, submit FormData, tampilkan error 422, fokus trap, Escape |
 | JS presensi karyawan | `public/js/karyawan-dashboard.js` | Jam live, geolocation, Haversine sisi klien untuk pratinjau, fetch JSON, modal hasil, modal konfirmasi cuti |
 | JS dashboard admin | `public/js/admin-dashboard.js` | Inisialisasi Chart.js; fallback memuat CDN lalu menampilkan pesan |
-| JS monitoring | `public/js/admin-monitoring-presensi.js` | Konfirmasi `window.confirm` untuk form `data-confirm` |
+| JS monitoring | `public/js/admin-monitoring-presensi.js` | Konfirmasi `window.confirm` untuk form `data-confirm` (guard hanya bila atribut berisi); dipakai juga oleh dashboard admin |
 
 ## 8. Batasan Arsitektur dan Implikasi
 
-1. **Tidak ada service layer untuk presensi/cuti** — logika bisnis berada di controller; perubahan aturan harus menyentuh controller dan test terkait.
-2. **Dua sumber tanggal/waktu** — presensi menggunakan zona waktu dari `pengaturan_jam_kerja`; `SkorsService`, `AuthController`, `RekamPresensiController`, dan beberapa bagian dashboard memakai `now()` (zona waktu aplikasi `Asia/Jakarta`). Perlu konsistensi bila zona waktu kantor diubah.
-3. **Pengaturan singleton** — hanya satu lokasi dan satu jadwal untuk seluruh karyawan. Tidak ada multi-cabang/shift.
-4. **SQLite di lokal** — `lockForUpdate()` tidak benar-benar mengunci baris; race condition hanya terlindungi sebagian oleh constraint/atomic update. MySQL direncanakan di [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
-5. **Aset frontend tidak melalui Vite** — CSS/JS statis; pipeline Tailwind/Vite tidak terhubung.
-6. **Tidak ada lapisan API** — endpoint presensi mengembalikan JSON tetapi berada di route `web` dengan session + CSRF.
+1. **Service layer parsial** — aturan shift/libur terpusat di `JadwalShiftService`, tetapi validasi GPS/HTTP, cuti, dan sebagian besar logika lain masih berada di controller; perubahan aturan harus menyentuh controller dan test terkait.
+2. **Dua sumber tanggal/waktu** — presensi, monitoring, hari libur, pengaturan, dan dashboard memakai zona waktu dari `JadwalShiftService` (`pengaturan_jam_kerja`, fallback `config('app.timezone')`); `SkorsService`, `AuthController`, `RekamPresensiController`, cuti, dan nama file ekspor masih memakai `now()` (zona waktu aplikasi `Asia/Jakarta`). Perlu konsistensi bila zona waktu kantor diubah.
+3. **Dua shift global, satu lokasi** — `pengaturan_jam_kerja` hanya mengenal `pagi` dan `malam` untuk seluruh karyawan; tidak ada multi-cabang, rotasi shift per karyawan, atau lebih dari dua shift. `pengaturan_lokasi` tetap singleton.
+4. **Perubahan jadwal berlaku langsung** — tidak ada cron buka/tutup shift; `JadwalShiftService` menghitung shift dari jam saat request. Admin dapat mengubah jadwal yang sedang berjalan dan peringatan konfirmasi hanya berbasis UI, bukan penguncian data.
+5. **SQLite di lokal** — `lockForUpdate()` tidak benar-benar mengunci baris; race condition hanya terlindungi sebagian oleh constraint/atomic update. MySQL direncanakan di [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
+6. **Aset frontend tidak melalui Vite** — CSS/JS statis; pipeline Tailwind/Vite tidak terhubung.
+7. **Tidak ada lapisan API** — endpoint presensi mengembalikan JSON tetapi berada di route `web` dengan session + CSRF.
+8. **Migration data lama** — hanya record jadwal pertama yang dipetakan ke `pagi` dan record kedua ke `malam`; database dengan satu jadwal lama tidak otomatis mendapat `malam` sampai admin menyimpan Pengaturan Kantor.
 
 Referensi: [DATABASE.md](DATABASE.md), [FEATURES.md](FEATURES.md), [DESIGN.md](DESIGN.md), [DECISIONS.md](DECISIONS.md).

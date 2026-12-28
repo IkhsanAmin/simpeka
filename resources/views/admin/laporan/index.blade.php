@@ -35,6 +35,13 @@
                     @endforeach
                 </select>
             </label>
+            <label>Shift
+                <select name="shift">
+                    <option value="semua" @selected(($filters['shift'] ?? 'semua') === 'semua')>Semua shift</option>
+                    <option value="pagi" @selected(($filters['shift'] ?? '') === 'pagi')>Pagi</option>
+                    <option value="malam" @selected(($filters['shift'] ?? '') === 'malam')>Malam</option>
+                </select>
+            </label>
             <div class="report-actions">
                 <button type="submit" class="report-button">Terapkan</button>
                 <a class="report-reset" href="{{ route('admin.laporan.index') }}">Reset</a>
@@ -55,12 +62,13 @@
         <h3 class="report-detail-title">Detail presensi</h3>
         <div class="report-table-wrap">
             <table class="report-table report-table-attendance">
-                <thead><tr><th>Tanggal</th><th>Nama karyawan</th><th>Jam masuk</th><th>Jam pulang</th><th>Status</th><th>Terlambat</th><th>Verifikator</th><th>Catatan verifikasi</th></tr></thead>
+                <thead><tr><th>Tanggal</th><th>Nama karyawan</th><th>Shift</th><th>Jam masuk</th><th>Jam pulang</th><th>Status</th><th>Terlambat</th><th>Verifikator</th><th>Catatan verifikasi</th></tr></thead>
                 <tbody>
                     @forelse ($presensi as $item)
                         <tr>
                             <td>{{ $item->tanggal?->format('d-m-Y') }}</td>
                             <td>{{ $item->pengguna?->nama ?? 'Pengguna tidak ditemukan' }}</td>
+                            <td>{{ $item->label_shift }}</td>
                             <td>{{ $item->waktu_masuk?->format('H:i') ?? '-' }}</td>
                             <td>{{ $item->waktu_pulang?->format('H:i') ?? '-' }}</td>
                             <td>
@@ -76,7 +84,7 @@
                             <td class="report-note">{{ $item->catatan_verifikasi ?: '-' }}</td>
                         </tr>
                     @empty
-                        @include('admin.partials.table-empty-row', ['colspan' => 8, 'class' => 'report-empty', 'message' => 'Belum ada data presensi untuk filter ini.'])
+                        @include('admin.partials.table-empty-row', ['colspan' => 9, 'class' => 'report-empty', 'message' => 'Belum ada data presensi untuk filter ini.'])
                     @endforelse
                 </tbody>
             </table>

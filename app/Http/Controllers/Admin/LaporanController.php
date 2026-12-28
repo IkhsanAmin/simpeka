@@ -36,7 +36,7 @@ class LaporanController extends Controller
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, [
-                'Tanggal', 'Nama Karyawan', 'Email', 'Jam Masuk', 'Jam Pulang',
+                'Tanggal', 'Nama Karyawan', 'Email', 'Shift', 'Jam Masuk', 'Jam Pulang',
                 'Status Kehadiran', 'Menit Terlambat', 'Diverifikasi Oleh',
                 'Waktu Verifikasi', 'Catatan Verifikasi',
             ], ';');
@@ -47,6 +47,7 @@ class LaporanController extends Controller
                         $record->tanggal?->format('d-m-Y') ?? '',
                         $this->safeSpreadsheetValue($record->pengguna?->nama ?? ''),
                         $this->safeSpreadsheetValue($record->pengguna?->email ?? ''),
+                        $record->label_shift,
                         $record->waktu_masuk?->format('H:i:s') ?? '',
                         $record->waktu_pulang?->format('H:i:s') ?? '',
                         $record->status_kehadiran,
@@ -115,6 +116,7 @@ class LaporanController extends Controller
             'tanggal_mulai' => ['nullable', 'date'],
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'pengguna_id' => ['nullable', 'integer', 'exists:pengguna,id'],
+            'shift' => ['nullable', 'in:semua,pagi,malam'],
         ]);
     }
 
@@ -133,7 +135,8 @@ class LaporanController extends Controller
         return Presensi::query()->with(['pengguna', 'verifikator'])
             ->when($filters['tanggal_mulai'] ?? null, fn ($query, $date) => $query->whereDate('tanggal', '>=', $date))
             ->when($filters['tanggal_selesai'] ?? null, fn ($query, $date) => $query->whereDate('tanggal', '<=', $date))
-            ->when($filters['pengguna_id'] ?? null, fn ($query, $id) => $query->where('pengguna_id', $id));
+            ->when($filters['pengguna_id'] ?? null, fn ($query, $id) => $query->where('pengguna_id', $id))
+            ->when(in_array($filters['shift'] ?? null, ['pagi', 'malam'], true), fn ($query) => $query->where('jenis_shift', $filters['shift']));
     }
 
     private function leaveQuery(array $filters)

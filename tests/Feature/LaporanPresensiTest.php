@@ -12,24 +12,31 @@ class LaporanPresensiTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createAttendance(Pengguna $employee, string $date, int $late = 0): void
+    private function createAttendance(Pengguna $employee, string $date, int $late = 0, string $shift = 'pagi'): void
     {
-        $scheduleId = DB::table('pengaturan_jam_kerja')->insertGetId([
-            'nama_pengaturan' => 'Reguler',
-            'jam_masuk' => '08:00:00',
-            'jam_pulang' => '17:00:00',
-            'toleransi_menit' => 10,
-            'zona_waktu' => 'Asia/Jakarta',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $scheduleId = DB::table('pengaturan_jam_kerja')->where('jenis_shift', $shift)->value('id');
+        if (! $scheduleId) {
+            $scheduleId = DB::table('pengaturan_jam_kerja')->insertGetId([
+                'jenis_shift' => $shift,
+                'nama_pengaturan' => $shift === 'malam' ? 'Shift Malam' : 'Shift Pagi',
+                'jam_masuk' => $shift === 'malam' ? '16:00:00' : '08:00:00',
+                'jam_pulang' => $shift === 'malam' ? '22:00:00' : '15:00:00',
+                'toleransi_menit' => 15,
+                'batas_presensi_pulang_menit' => 30,
+                'hari_kerja' => json_encode([1, 2, 3, 4, 5]),
+                'zona_waktu' => 'Asia/Jakarta',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         Presensi::create([
             'pengguna_id' => $employee->id,
             'pengaturan_jam_kerja_id' => $scheduleId,
+            'jenis_shift' => $shift,
             'tanggal' => $date,
-            'waktu_masuk' => $date.' 08:00:00',
-            'waktu_pulang' => $date.' 17:00:00',
+            'waktu_masuk' => $date.($shift === 'malam' ? ' 16:00:00' : ' 08:00:00'),
+            'waktu_pulang' => $date.($shift === 'malam' ? ' 22:00:00' : ' 15:00:00'),
             'latitude_masuk' => 0,
             'longitude_masuk' => 0,
             'latitude_pulang' => 0,
@@ -209,6 +216,7 @@ class LaporanPresensiTest extends TestCase
             ->whereDate('tanggal', '2026-12-20')
             ->firstOrFail();
         $absent->update([
+            'jenis_shift' => null,
             'waktu_masuk' => null,
             'waktu_pulang' => null,
             'status_kehadiran' => 'Tidak Hadir',
@@ -228,6 +236,115 @@ class LaporanPresensiTest extends TestCase
                     && $ringkasan['hadir'] === 2
                     && $ringkasan['terlambat'] === 1;
             });
+    }
+
+    public function test_attendance_report_filters_by_shift_and_absence_is_only_in_all_shifts(): void
+    {
+        $admin = Pengguna::factory()->admin()->create();
+        $pagiEmployee = Pengguna::factory()->create(['role' => 'karyawan', 'nama' => 'Karyawan Pagi']);
+        $malamEmployee = Pengguna::factory()->create(['role' => 'karyawan', 'nama' => 'Karyawan Malam']);
+        $absentEmployee = Pengguna::factory()->create(['role' => 'karyawan', 'nama' => 'Karyawan Absen']);
+
+        $this->createAttendance($pagiEmployee, '2026-12-18', 0, 'pagi');
+        $this->createAttendance($malamEmployee, '2026-12-18', 0, 'malam');
+        $this->createAttendance($absentEmployee, '2026-12-18');
+        Presensi::where('pengguna_id', $absentEmployee->id)->firstOrFail()->update([
+            'jenis_shift' => null,
+            'waktu_masuk' => null,
+            'waktu_pulang' => null,
+            'status_kehadiran' => 'Tidak Hadir',
+        ]);
+
+        $filters = [
+            'tanggal_mulai' => '2026-12-18',
+            'tanggal_selesai' => '2026-12-18',
+        ];
+
+        $all = $this->actingAs($admin)->get(route('admin.laporan.index', $filters));
+        $all->assertOk()
+            ->assertSee('Karyawan Pagi')
+            ->assertSee('Karyawan Malam')
+            ->assertSee('Karyawan Absen')
+            ->assertSee('Tanpa shift')
+            ->assertSee('value="semua" selected', false)
+            ->assertViewHas('ringkasan', fn (array $ringkasan) => $ringkasan['total'] === 3);
+        preg_match('/<tbody>(.*?)<\/tbody>/s', $all->getContent(), $allBody);
+        $this->assertStringContainsString('Karyawan Pagi', $allBody[1]);
+        $this->assertStringContainsString('Karyawan Malam', $allBody[1]);
+        $this->assertStringContainsString('Karyawan Absen', $allBody[1]);
+        $this->assertStringContainsString('Tanpa shift', $allBody[1]);
+
+        $pagi = $this->actingAs($admin)->get(route('admin.laporan.index', $filters + ['shift' => 'pagi']));
+        $pagi->assertOk()
+            ->assertSee('value="pagi" selected', false)
+            ->assertViewHas('ringkasan', fn (array $ringkasan) => $ringkasan['total'] === 1);
+        preg_match('/<tbody>(.*?)<\/tbody>/s', $pagi->getContent(), $pagiBody);
+        $this->assertStringContainsString('Karyawan Pagi', $pagiBody[1]);
+        $this->assertStringNotContainsString('Karyawan Malam', $pagiBody[1]);
+        $this->assertStringNotContainsString('Karyawan Absen', $pagiBody[1]);
+        $this->assertStringContainsString('Pagi', $pagiBody[1]);
+        $this->assertStringNotContainsString('Malam', $pagiBody[1]);
+
+        $malam = $this->actingAs($admin)->get(route('admin.laporan.index', $filters + ['shift' => 'malam']));
+        $malam->assertOk()
+            ->assertSee('value="malam" selected', false)
+            ->assertViewHas('ringkasan', fn (array $ringkasan) => $ringkasan['total'] === 1);
+        preg_match('/<tbody>(.*?)<\/tbody>/s', $malam->getContent(), $malamBody);
+        $this->assertStringContainsString('Karyawan Malam', $malamBody[1]);
+        $this->assertStringNotContainsString('Karyawan Pagi', $malamBody[1]);
+        $this->assertStringNotContainsString('Karyawan Absen', $malamBody[1]);
+        $this->assertStringContainsString('Malam', $malamBody[1]);
+        $this->assertStringNotContainsString('Pagi', $malamBody[1]);
+    }
+
+    public function test_attendance_csv_export_includes_shift_column_and_respects_shift_filter(): void
+    {
+        $admin = Pengguna::factory()->admin()->create();
+        $pagiEmployee = Pengguna::factory()->create(['role' => 'karyawan', 'nama' => 'Karyawan Pagi']);
+        $malamEmployee = Pengguna::factory()->create(['role' => 'karyawan', 'nama' => 'Karyawan Malam']);
+        $this->createAttendance($pagiEmployee, '2026-12-18', 0, 'pagi');
+        $this->createAttendance($malamEmployee, '2026-12-18', 0, 'malam');
+
+        $all = $this->actingAs($admin)->get(route('admin.laporan.export', [
+            'tanggal_mulai' => '2026-12-18',
+            'tanggal_selesai' => '2026-12-18',
+        ]));
+        $all->assertOk();
+        $allContent = $all->streamedContent();
+        $this->assertStringContainsString('Tanggal;"Nama Karyawan";Email;Shift;"Jam Masuk"', $allContent);
+        $this->assertStringContainsString('Karyawan Pagi', $allContent);
+        $this->assertStringContainsString('Pagi;08:00:00', $allContent);
+        $this->assertStringContainsString('Karyawan Malam', $allContent);
+        $this->assertStringContainsString('Malam;16:00:00', $allContent);
+
+        $night = $this->actingAs($admin)->get(route('admin.laporan.export', [
+            'tanggal_mulai' => '2026-12-18',
+            'tanggal_selesai' => '2026-12-18',
+            'shift' => 'malam',
+        ]));
+        $night->assertOk();
+        $nightContent = $night->streamedContent();
+        $this->assertStringContainsString('Karyawan Malam', $nightContent);
+        $this->assertStringContainsString('Malam;16:00:00', $nightContent);
+        $this->assertStringNotContainsString('Karyawan Pagi', $nightContent);
+        $this->assertStringNotContainsString('Pagi;08:00:00', $nightContent);
+    }
+
+    public function test_attendance_report_rejects_unknown_shift_filter(): void
+    {
+        $admin = Pengguna::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->from(route('admin.laporan.index'))
+            ->get(route('admin.laporan.index', ['shift' => 'siang']))
+            ->assertRedirect(route('admin.laporan.index'))
+            ->assertSessionHasErrors('shift');
+
+        $this->actingAs($admin)
+            ->from(route('admin.laporan.index'))
+            ->get(route('admin.laporan.export', ['shift' => 'siang']))
+            ->assertRedirect(route('admin.laporan.index'))
+            ->assertSessionHasErrors('shift');
     }
 
     public function test_employee_cannot_access_admin_attendance_report(): void

@@ -2,7 +2,7 @@
 .report-tabs a{padding:11px 16px;color:#52627b;font-size:13px;font-weight:700;border-bottom:2px solid transparent}
 .report-tabs a.active{color:#1d4ed8;border-color:#2563eb}
 .report-filters{display:grid;gap:14px;align-items:end}
-.report-filters-attendance{grid-template-columns:repeat(3,minmax(0,1fr))}
+.report-filters-attendance{grid-template-columns:repeat(4,minmax(0,1fr))}
 .report-filters-leave{grid-template-columns:repeat(4,minmax(0,1fr))}
 .report-actions{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:9px}
 .report-button,.report-reset{padding:10px 14px;background:#2563eb;color:#fff}
@@ -17,7 +17,7 @@
 .report-summary span{color:#64748b;font-size:12px}
 .report-summary strong{color:#172554;font-size:25px}
 .report-table{width:100%;border-collapse:collapse;min-width:900px}
-.report-table-attendance{min-width:1000px}
+.report-table-attendance{min-width:1060px}
 .report-status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap}
 .report-on-time{background:#ecfdf5;color:#047857}
 .report-late{background:#fffbeb;color:#b45309}

@@ -9,6 +9,50 @@
         'description' => 'Ringkasan aktivitas, kehadiran, dan informasi operasional SIMPEKA hari ini.',
     ])
 
+    @include('admin.partials.flash-alerts', [
+        'successClass' => 'panel dashboard-alert dashboard-alert--success',
+        'warningClass' => 'panel dashboard-alert dashboard-alert--warning',
+        'errorClass' => 'panel dashboard-alert dashboard-alert--error',
+    ])
+
+    @php
+        $konfirmasiTutup = 'Tutup presensi untuk seluruh karyawan hari ini? Semua presensi masuk dan pulang akan diblokir sampai presensi dibuka kembali.';
+        if ($jumlahPresensiHariIni > 0) {
+            $konfirmasiTutup .= ' Perhatian: sudah ada '.$jumlahPresensiHariIni.' catatan presensi hari ini; catatan lama tetap disimpan dan tidak dihapus otomatis.';
+        }
+    @endphp
+
+    <section class="panel dashboard-presensi-control">
+        @if ($hariLiburHariIni)
+            <div>
+                <strong>Presensi ditutup hari ini</strong>
+                <p>Hari ini libur: {{ $hariLiburHariIni->nama }}. Karyawan tidak dapat melakukan presensi masuk maupun pulang.</p>
+            </div>
+            <form action="{{ route('admin.presensi.buka-hari-ini') }}" method="POST"
+                  data-confirm="Buka kembali presensi hari ini?">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="dashboard-control-button dashboard-control-button--primary">Buka Kembali Presensi Hari Ini</button>
+            </form>
+        @else
+            <div>
+                <strong>Kontrol Presensi Hari Ini</strong>
+                @if ($shiftBeroperasi)
+                    <p>Shift berjalan: {{ ucfirst($shiftBeroperasi->jenis_shift) }} · {{ substr($shiftBeroperasi->jam_masuk, 0, 5) }}–{{ substr($shiftBeroperasi->jam_pulang, 0, 5) }}.</p>
+                @elseif ($shiftBerikutnya)
+                    <p>Belum ada shift berjalan. Shift berikutnya: {{ ucfirst($shiftBerikutnya->jenis_shift) }} pukul {{ substr($shiftBerikutnya->jam_masuk, 0, 5) }}.</p>
+                @else
+                    <p>Tidak ada shift berjalan atau berikutnya hari ini.</p>
+                @endif
+            </div>
+            <form action="{{ route('admin.presensi.tutup-hari-ini') }}" method="POST"
+                  data-confirm="{{ $konfirmasiTutup }}">
+                @csrf
+                <button type="submit" class="dashboard-control-button dashboard-control-button--danger">Tutup Presensi Hari Ini</button>
+            </form>
+        @endif
+    </section>
+
     <section class="dashboard-section">
         @include('admin.partials.section-heading', ['title' => 'Ringkasan Karyawan', 'description' => 'Informasi akun karyawan yang terdaftar.', 'url' => route('admin.karyawan.index'), 'linkText' => 'Kelola karyawan <span>→</span>'])
         <div class="dashboard-stats">
@@ -50,17 +94,18 @@
         @include('admin.partials.section-heading', ['title' => 'Aktivitas Presensi Hari Ini', 'description' => 'Catatan presensi terbaru dari seluruh karyawan.', 'url' => route('admin.rekam-presensi'), 'linkText' => 'Buka rekam presensi →'])
         <div class="dashboard-table-wrap">
             <table class="dashboard-table">
-                <thead><tr><th>Karyawan</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Status</th><th>Keterlambatan</th></tr></thead>
+                <thead><tr><th>Karyawan</th><th>Shift</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Status</th><th>Keterlambatan</th></tr></thead>
                 <tbody>
                 @forelse($presensiTerbaru as $item)
                     <tr>
                         <td><strong>{{ $item->pengguna?->nama ?? 'Akun tidak tersedia' }}</strong></td>
+                        <td>{{ $item->label_shift }}</td>
                         <td>{{ $item->waktu_masuk?->format('H:i') ?? '—' }}</td>
                         <td>{{ $item->waktu_pulang?->format('H:i') ?? '—' }}</td>
                         <td>@include('admin.partials.status-pill', ['status' => $item->status_kehadiran])</td>
                         <td>{{ $item->menit_terlambat }} menit</td>
                     </tr>
-                @empty <tr><td colspan="5" class="dashboard-empty">Belum ada catatan presensi hari ini.</td></tr> @endforelse
+                @empty <tr><td colspan="6" class="dashboard-empty">Belum ada catatan presensi hari ini.</td></tr> @endforelse
                 </tbody>
             </table>
         </div>
@@ -84,4 +129,5 @@
 <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 <script src="{{ asset('js/admin-dashboard.js') }}" defer></script>
+<script src="{{ asset('js/admin-monitoring-presensi.js') }}" defer></script>
 @endsection

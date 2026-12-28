@@ -7,6 +7,36 @@ Dokumen ini disusun dari riwayat Git lokal, tanggal migration, kode, dan hasil a
 - Total commit pada riwayat lokal saat audit: 482 (2026-12-19: 62 commit; 2026-12-20: 420 commit)
 - Tanggal audit dokumentasi: 25 Desember 2026
 
+## [Unreleased] — 2026-12-28 (Shift Pagi/Malam dan Hari Libur)
+
+### Added
+
+- Jadwal shift otomatis `pagi` dan `malam` berulang pada hari kerja melalui `JadwalShiftService`: `pagi` default `08:00–15:00` dan `malam` default `16:00–22:00`, masing-masing toleransi 15 menit dan batas presensi pulang 30 menit; hari kerja default Senin–Jumat.
+- Halaman **Pengaturan Kantor** mengelola dua jadwal (dropdown hanya memilih jadwal yang diedit), membuat shift lain dengan default bila belum ada, memvalidasi overlap jendela operasional dan batas tengah malam, serta menampilkan peringatan bila shift yang diedit sedang beroperasi.
+- Tabel `hari_libur` (unique `tanggal`) dan CRUD hari libur terjadwal; tombol **Tutup Presensi Hari Ini** dan **Buka Kembali Presensi Hari Ini**.
+- Migration `2026_12_28_000001_add_shift_to_pengaturan_jam_kerja_and_presensi.php` dan `2026_12_28_000002_create_hari_libur_table.php`.
+- Kolom shift pada dashboard admin/karyawan, monitoring, rekam presensi, halaman laporan, dan ekspor CSV; filter shift (`semua`/`pagi`/`malam`) berlaku pada ringkasan, tabel, dan CSV laporan presensi.
+- Panel kontrol presensi dan banner hari libur di dashboard admin; banner dan info shift di dashboard karyawan.
+- Test baru `ShiftAttendanceTest`, `HariLiburTest`, `ShiftMonitoringTest`; `PengaturanJamKerjaTest` ditulis ulang dan test presensi/laporan/rekam/monitoring disesuaikan.
+
+### Changed
+
+- Presensi masuk memilih shift otomatis berdasarkan hari kerja dan jam saat request; masuk hanya diterima pada `[jam_masuk, jam_pulang)`, sehingga ada jeda setelah batas pulang shift Pagi sebelum shift Malam dibuka.
+- Presensi pulang memakai jadwal dari `jenis_shift` record dan menerima pada `[jam_pulang, jam_pulang + batas_presensi_pulang_menit)`; record lama tidak dihitung ulang. Perubahan jadwal oleh admin berlaku pada request berikutnya, termasuk saat shift berjalan.
+- Data presensi lama selain `Tidak Hadir` di-backfill `jenis_shift = pagi`; record `Tidak Hadir` tanpa shift memakai `jenis_shift = NULL` dan tampil `Tanpa shift`.
+- Penetapan `Tidak Hadir` hanya tersedia setelah batas shift terakhir selesai (default `22:30`); verifikasi lupa pulang mengikuti batas shift masing-masing record. Hari libur memblokir presensi masuk/pulang dan menyembunyikan daftar verifikasi tanpa menghapus record lama.
+- Setelah Presensi ditutup pada hari yang sudah memiliki presensi, respons menyimpan peringatan jumlah record yang terdampak; record lama tetap tersimpan.
+
+### Documentation
+
+- Sinkronisasi dokumentasi yang terdampak fitur shift dan hari libur: `DATABASE.md`, `FEATURES.md`, `ARCHITECTURE.md`, `API_DOCUMENTATION.md`, `SETUP.md`, `DESIGN.md`, `DEPLOYMENT.md`, `CODING_STANDARDS.md`, `MIGRATION_PLAN.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `AI_CONTEXT.md`, `DECISIONS.md`, `DEVELOPMENT_RULES.md`, `IMPLEMENTATION_PLAN.md`, `PROJECT_OVERVIEW.md`, `PROJECT_STATUS.md`, `README.md`, dan `TESTING.md`.
+
+### Verified
+
+- `php artisan test`: 171 passed, 992 assertions (SQLite in-memory).
+- `php artisan migrate`: 2 migration baru berhasil dijalankan pada database lokal; total 20 migration `Ran`.
+- Database lokal saat verifikasi memiliki 4 pengguna, 1 lokasi, 1 jadwal lama yang menjadi `pagi` (`08:00–22:00`, toleransi 10, batas 60), 0 presensi, dan 0 hari libur. Shift `malam` belum ada dan akan dibuat default saat Pengaturan Kantor disimpan.
+
 ## [Unreleased] — 2026-12-25 (Dokumentasi Audit)
 
 ### Documentation

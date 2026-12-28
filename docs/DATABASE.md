@@ -10,28 +10,25 @@
 | Konfigurasi | `config/database.php` |
 | Foreign key | Aktif (`DB_FOREIGN_KEYS` default `true`) |
 | Charset aplikasi | UTF-8 |
-| Migrasi | 18 file, seluruhnya berstatus `Ran` di database lokal (batch 1) |
+| Migrasi | 20 file, seluruhnya berstatus `Ran` di database lokal |
 | Akses aplikasi | Eloquent ORM; query builder untuk transaksi/streaming |
 
 Database MySQL sudah tersedia definisinya di `config/database.php` tetapi belum dikonfigurasi/diuji. Rencana pemindahan ada di [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
 
-## 2. Kondisi Data Aktual (Audit 25 Desember 2026)
+## 2. Kondisi Data Lokal (Verifikasi 28 Desember 2026)
 
 | Tabel | Jumlah | Keterangan |
 |---|---:|---|
-| `pengguna` | 1 | 1 admin aktif; tidak ada karyawan |
+| `pengguna` | 4 | Data lokal saat verifikasi; jumlah dapat berubah |
 | `pengaturan_lokasi` | 1 | `id=1`, `Kantor Utama`, latitude/longitude `NULL`, radius 100 |
-| `pengaturan_jam_kerja` | 0 | Belum dikonfigurasi |
+| `pengaturan_jam_kerja` | 1 | Record lama dipetakan ke `pagi` (`08:00–22:00`, toleransi 10, batas pulang 60); `malam` belum dibuat |
 | `presensi` | 0 | — |
 | `cuti` | 0 | — |
+| `hari_libur` | 0 | — |
 | `riwayat_skors` | 0 | — |
 | `riwayat_status_kepegawaian` | 0 | — |
-| `users` | 0 | Tabel bawaan Laravel, tidak dipakai |
-| `sessions` | 2 | Sesi lokal |
-| `cache` | 2 | Cache lokal |
-| `jobs` / `failed_jobs` | 0 | — |
 
-> Database lokal belum memiliki jadwal kerja sehingga presensi karyawan belum bisa dilakukan sampai **Pengaturan Kantor** disimpan oleh admin.
+> Migration 28 Desember 2026 sudah dijalankan di database lokal. Karena sebelumnya hanya ada satu jadwal, record tersebut menjadi `pagi` dan `malam` belum ada. Menyimpan **Pengaturan Kantor** akan membuat shift `malam` default (`16:00–22:00`) otomatis; jadwal lama yang berakhir `22:00` dengan batas pulang 60 menit perlu disesuaikan agar tidak tumpang tindih. Presensi karyawan membutuhkan koordinat lokasi kantor terisi.
 
 ## 3. Tabel Domain Aplikasi
 
@@ -63,19 +60,26 @@ Menyimpan akun admin dan karyawan sekaligus data kepegawaian. Model: `App\Models
 
 ### 3.2 `pengaturan_jam_kerja`
 
-Menyimpan satu jadwal kerja global (singleton `id = 1`). Model: `PengaturanJamKerja`.
+Menyimpan dua jadwal kerja global, `pagi` dan `malam`; bukan lagi singleton `id = 1`. Model: `PengaturanJamKerja`.
 
 | Kolom | Tipe | Null | Default | Keterangan |
 |---|---|---|---|---|
-| `id` | BIGINT PK | No | — | Selalu `1` dari controller |
-| `nama_pengaturan` | VARCHAR | No | — | Contoh: `Jam Kerja Reguler` |
+| `id` | BIGINT PK | No | — | Auto-increment |
+| `nama_pengaturan` | VARCHAR | No | — | Contoh: `Shift Pagi` |
+| `jenis_shift` | VARCHAR(20) | Yes | NULL | **UNIQUE**; nilai aplikasi `pagi`/`malam`. Nullable hanya untuk kompatibilitas migration; wajib diisi aplikasi |
 | `jam_masuk` | TIME | No | — | Jadwal masuk |
-| `jam_pulang` | TIME | No | — | Jadwal pulang; validasi `after:jam_masuk` |
-| `batas_presensi_pulang_menit` | INT UNSIGNED | No | `60` | Jendela presensi pulang setelah `jam_pulang` (1–360) |
-| `toleransi_menit` | INT UNSIGNED | No | `0` | Toleransi keterlambatan (0–180) |
-| `zona_waktu` | VARCHAR(50) | No | `Asia/Jakarta` | Dipakai untuk perhitungan waktu presensi |
+| `jam_pulang` | TIME | No | — | Jadwal pulang; validasi H:i dan harus setelah `jam_masuk` |
+| `batas_presensi_pulang_menit` | INT UNSIGNED | No | `60` | Jendela presensi pulang setelah `jam_pulang` (1–360); default dibuat 30 oleh aplikasi |
+| `toleransi_menit` | INT UNSIGNED | No | `0` | Toleransi keterlambatan (0–180); default dibuat 15 oleh aplikasi |
+| `zona_waktu` | VARCHAR(50) | No | `Asia/Jakarta` | Satu zona waktu berlaku untuk kedua shift |
 | `hari_kerja` | JSON | Yes | NULL | Array hari ISO 1–7, mis. `[1,2,3,4,5]`; cast `array`; accessor fallback `[1..5]` |
 | `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | — |
+
+- Default `pagi`: `08:00–15:00`, toleransi 15, batas pulang 30. Default `malam`: `16:00–22:00`, toleransi 15, batas pulang 30.
+- `batas_presensi_pulang_menit` adalah batas terakhir presensi pulang; presensi masuk ditutup pada `jam_pulang`.
+- Jendela operasional `[jam_masuk, jam_pulang + batas]` kedua shift tidak boleh tumpang tindih pada hari kerja yang sama dan tidak boleh melewati tengah malam (00:00).
+- Menyimpan satu shift saat shift lain belum ada akan membuat shift lain dengan default.
+- Controller memperbarui semua baris shift agar `zona_waktu` sama; lihat [FEATURES.md](FEATURES.md) untuk aturan lengkap.
 
 ### 3.3 `pengaturan_lokasi`
 
@@ -100,7 +104,8 @@ Menyimpan catatan kehadiran harian. Model: `Presensi`.
 |---|---|---|---|---|
 | `id` | BIGINT PK | No | — | — |
 | `pengguna_id` | BIGINT FK → `pengguna.id` | No | — | `ON DELETE CASCADE` |
-| `pengaturan_jam_kerja_id` | BIGINT FK → `pengaturan_jam_kerja.id` | No | — | `ON DELETE RESTRICT` |
+| `pengaturan_jam_kerja_id` | BIGINT FK → `pengaturan_jam_kerja.id` | No | — | `ON DELETE RESTRICT`; jadwal yang dipakai saat masuk |
+| `jenis_shift` | VARCHAR(20) | Yes | NULL | `pagi`/`malam`; null untuk record `Tidak Hadir` tanpa shift |
 | `tanggal` | DATE | No | — | Tanggal presensi menurut zona waktu jadwal |
 | `waktu_masuk` | DATETIME | Yes | NULL | Null untuk record `Tidak Hadir` |
 | `waktu_pulang` | DATETIME | Yes | NULL | Null bila belum pulang / lupa pulang |
@@ -115,10 +120,27 @@ Menyimpan catatan kehadiran harian. Model: `Presensi`.
 | `catatan_verifikasi` | TEXT | Yes | NULL | Catatan admin |
 | `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | — |
 
-- **UNIQUE** (`pengguna_id`, `tanggal`) — mencegah presensi ganda per hari.
+- **UNIQUE** (`pengguna_id`, `tanggal`) — mencegah presensi ganda per hari, termasuk lintas shift.
+- Record `Tidak Hadir` buatan admin menyimpan `jenis_shift = NULL` dan ditampilkan sebagai `Tanpa shift`; hanya cocok dengan filter `Semua shift`.
 - Migration `000006` mengubah `waktu_masuk`, `latitude_masuk`, `longitude_masuk` menjadi nullable dan menambahkan kolom verifikasi.
+- Migration `2026_12_28_000001` menambahkan `jenis_shift`; seluruh presensi lama berstatus selain `Tidak Hadir` diisi `pagi`.
 
-### 3.5 `cuti`
+### 3.5 `hari_libur`
+
+Menyimpan tanggal yang seluruh presensinya ditutup. Model: `HariLibur`.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | BIGINT PK | No | — | — |
+| `tanggal` | DATE | No | — | **UNIQUE**; satu tanggal hanya satu hari libur |
+| `nama` | VARCHAR(100) | No | — | Nama libur atau `Presensi ditutup hari ini` |
+| `dibuat_oleh` | BIGINT FK → `pengguna.id` | Yes | NULL | Admin pembuat; `ON DELETE SET NULL` |
+| `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | — |
+
+- Hari libur memblokir presensi masuk dan pulang pada tanggal tersebut; record presensi lama tidak dihapus.
+- Tanggal libur harus hari ini atau setelahnya; tombol **Tutup Presensi Hari Ini** membuat record untuk tanggal hari ini dan **Buka Kembali Presensi Hari Ini** menghapusnya.
+
+### 3.6 `cuti`
 
 Menyimpan pengajuan cuti/izin. Model: `Cuti`.
 
@@ -137,7 +159,7 @@ Menyimpan pengajuan cuti/izin. Model: `Cuti`.
 | `tanggal_ditinjau` | DATETIME | Yes | NULL | Diisi saat admin memutuskan |
 | `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | — |
 
-### 3.6 `riwayat_skors`
+### 3.7 `riwayat_skors`
 
 Model: `RiwayatSkors`. Mencatat periode skors.
 
@@ -152,7 +174,7 @@ Model: `RiwayatSkors`. Mencatat periode skors.
 
 Index: (`pengguna_id`, `tanggal_mulai`).
 
-### 3.7 `riwayat_status_kepegawaian`
+### 3.8 `riwayat_status_kepegawaian`
 
 Model: `RiwayatStatusKepegawaian`. Mencatat perubahan status kepegawaian.
 
@@ -193,6 +215,7 @@ erDiagram
     PENGGUNA ||--o{ RIWAYAT_SKORS : "memiliki"
     PENGGUNA ||--o{ RIWAYAT_STATUS_KEPEGAWAIAN : "memiliki"
     PENGGUNA ||--o{ RIWAYAT_STATUS_KEPEGAWAIAN : "mengubah (diubah_oleh)"
+    PENGGUNA ||--o{ HARI_LIBUR : "membuat (dibuat_oleh)"
     PENGATURAN_JAM_KERJA ||--o{ PRESENSI : "dirujuk"
 
     PENGGUNA {
@@ -216,6 +239,7 @@ erDiagram
         bigint id PK
         bigint pengguna_id FK
         bigint pengaturan_jam_kerja_id FK
+        string jenis_shift
         date tanggal
         datetime waktu_masuk
         datetime waktu_pulang
@@ -247,6 +271,7 @@ erDiagram
     PENGATURAN_JAM_KERJA {
         bigint id PK
         string nama_pengaturan
+        string jenis_shift UK
         time jam_masuk
         time jam_pulang
         int batas_presensi_pulang_menit
@@ -279,13 +304,20 @@ erDiagram
         text keterangan
         bigint diubah_oleh FK
     }
+
+    HARI_LIBUR {
+        bigint id PK
+        date tanggal UK
+        string nama
+        bigint dibuat_oleh FK
+    }
 ```
 
-Catatan ERD: `PENGATURAN_LOKASI` tidak memiliki relasi foreign key (digunakan sebagai konfigurasi singleton); `PRESENSI` memiliki unique (`pengguna_id`, `tanggal`); `*_oleh`/`id_peninjau` adalah relasi opsional ke `pengguna`.
+Catatan ERD: `PENGATURAN_LOKASI` tidak memiliki relasi foreign key (digunakan sebagai konfigurasi singleton); `PRESENSI` memiliki unique (`pengguna_id`, `tanggal`); `PENGATURAN_JAM_KERJA` dan `HARI_LIBUR` masing-masing memiliki unique pada `jenis_shift` dan `tanggal`; `*_oleh`/`id_peninjau` adalah relasi opsional ke `pengguna`.
 
 ## 6. Migration
 
-Seluruh migration sudah dijalankan (batch 1) pada database lokal.
+Seluruh 20 migration sudah dijalankan pada database lokal (18 migration awal, lalu 2 migration shift/libur).
 
 | # | File Migration | Isi |
 |---|---|---|
@@ -307,12 +339,15 @@ Seluruh migration sudah dijalankan (batch 1) pada database lokal.
 | 16 | `2026_12_20_000007_add_working_days_to_pengaturan_jam_kerja_table.php` | `hari_kerja` JSON nullable |
 | 17 | `2026_12_20_000008_add_job_and_phone_to_pengguna_table.php` | `jabatan`, `no_telp` |
 | 18 | `2026_12_20_000009_add_batas_presensi_pulang_to_pengaturan_jam_kerja_table.php` | `batas_presensi_pulang_menit` default 60 |
+| 19 | `2026_12_28_000001_add_shift_to_pengaturan_jam_kerja_and_presensi.php` | `jenis_shift` unique di jadwal; backfill record pertama `pagi`, kedua `malam`; `presensi.jenis_shift` diisi `pagi` untuk status selain `Tidak Hadir` |
+| 20 | `2026_12_28_000002_create_hari_libur_table.php` | Tabel `hari_libur` + unique `tanggal` + FK `dibuat_oleh` |
 
-*Catatan: terdapat 18 file migration proyek (3 bawaan Laravel + 15 migration domain); nomor di atas menunjukkan urutan eksekusi aktual.*
+*Catatan: terdapat 20 file migration proyek (3 bawaan Laravel + 17 migration domain); nomor di atas menunjukkan urutan eksekusi aktual.*
 
 Hal yang perlu diperhatikan:
 
 - Dua file memakai prefix `2026_12_20_000001`; Laravel memakai nama file sebagai nama migrasi sehingga keduanya tercatat, tetapi urutan antar-keduanya bergantung nama file.
+- Migration shift tidak membuat jadwal `malam` bila database lama hanya memiliki satu jadwal; menyimpan Pengaturan Kantor lewat aplikasi akan membuatnya dengan default. `down()` migration shift menghapus kolom `jenis_shift`.
 - Migration backfill hanya berjalan saat migrasi; perubahan data selanjutnya dilakukan aplikasi.
 - Jangan mengedit migration yang sudah pernah dijalankan bersama; buat migration baru.
 - `down()` pada migration backfill sengaja tidak menghapus data riwayat.
@@ -331,7 +366,8 @@ Admin awal dibuat melalui `php artisan simpeka:admin` yang membaca `SIMPEKA_ADMI
 
 - `presensi` dan `cuti` memakai `ON DELETE CASCADE` terhadap `pengguna`; aplikasi tidak menyediakan hard delete pengguna.
 - `riwayat_*` juga cascade bila pengguna dihapus (manual/SQL); referensi admin memakai `SET NULL`.
-- `pengaturan_jam_kerja` tidak dapat dihapus selama masih dirujuk `presensi` (`RESTRICT`).
+- `pengaturan_jam_kerja` tidak dapat dihapus selama masih dirujuk `presensi` (`RESTRICT`); `jenis_shift` unique tetapi nullable, sehingga nilai unik hanya berlaku untuk baris berisi.
+- `hari_libur.tanggal` unique; penghapusan admin pembuat tidak menghapus hari libur (`SET NULL`).
 - Nilai `status_kehadiran`, `status`, dan `jenis_cuti` tidak dibatasi constraint database (hanya `role` dan `status_akun` di SQLite yang memiliki CHECK); validasi bergantung pada controller.
 - Tanggal disimpan sesuai format DATE; waktu tanggal-penuh disimpan dengan zona waktu dari jadwal (`waktu_masuk`, `waktu_pulang`, `diverifikasi_pada`, `tanggal_diajukan`), sementara beberapa perhitungan lain memakai `now()` zona waktu aplikasi.
 

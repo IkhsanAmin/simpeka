@@ -1,6 +1,6 @@
 # Known Issues — SIMPEKA
 
-Disusun dari audit kode dan database lokal per 25 Desember 2026. Dokumen ini membedakan **defect/inkonsistensi terkonfirmasi**, **batasan desain**, dan **hal yang belum diverifikasi**. Tidak ada perubahan source code yang dilakukan selama audit dokumentasi.
+Disusun dari audit kode dan database lokal per 25 Desember 2026, lalu diperbarui 28 Desember 2026 setelah implementasi shift Pagi/Malam dan hari libur. Dokumen ini membedakan **defect/inkonsistensi terkonfirmasi**, **batasan desain**, dan **hal yang belum diverifikasi**. Temuan yang sudah tidak berlaku karena fitur baru telah disesuaikan.
 
 ## 1. Ringkasan Prioritas
 
@@ -27,13 +27,13 @@ Disusun dari audit kode dan database lokal per 25 Desember 2026. Dokumen ini mem
 
 **Yang terjadi**
 
-- Presensi, monitoring presensi, dan dashboard memakai `zona_waktu` dari `pengaturan_jam_kerja` (fallback `config('app.timezone')`).
+- Presensi, monitoring presensi, dashboard, pengaturan shift/hari libur, dan `JadwalShiftService` memakai `zona_waktu` dari `pengaturan_jam_kerja` (`pagi`, fallback jadwal apa pun, lalu `config('app.timezone')`).
 - `SkorsService` memakai `now()` zona waktu aplikasi untuk menentukan `tanggal_akhir_skors < hari ini`.
 - `tanggal_diajukan` dan `tanggal_ditinjau` cuti memakai `now()`; validasi `after_or_equal:today` mengikuti zona waktu aplikasi.
 - `RekamPresensiController` memakai `now()` untuk default `tanggal_mulai`/`tanggal_selesai`.
 - Nama file ekspor memakai `now()` (hanya penamaan, bukan filter data).
 
-**Dampak:** jika admin memilih zona waktu jadwal yang berbeda dari `APP_TIMEZONE` (default `Asia/Jakarta`), aktivasi skors, pungutan tanggal cuti, dan rentang default rekam presensi dapat bergeser satu hari di sekitar tengah malam. Ini bukan masalah bila organisasi selalu memakai `Asia/Jakarta` dan `APP_TIMEZONE` juga `Asia/Jakarta`.
+**Dampak:** jika admin memilih zona waktu jadwal yang berbeda dari `APP_TIMEZONE` (default `Asia/Jakarta`), aktivasi skors, pengajuan/peninjauan cuti, dan rentang default rekam presensi dapat bergeser satu hari di sekitar tengah malam. Presensi, hari libur, dan dashboard sudah mengikuti zona jadwal. Ini bukan masalah bila organisasi selalu memakai `Asia/Jakarta` dan `APP_TIMEZONE` juga `Asia/Jakarta`.
 
 **Rekomendasi:** tetapkan satu sumber waktu bisnis (gunakan `zona_waktu` jadwal) untuk semua perhitungan tanggal, atau batasi pilihan zona waktu. Tambahkan test dengan `APP_TIMEZONE` dan `zona_waktu` berbeda.
 
@@ -99,7 +99,7 @@ Koordinat GPS berasal dari browser dan dikirim ke server. Server memeriksa jarak
 
 ### KI-13 — Kondisi working tree
 
-Saat audit, `git status` memperlihatkan delapan file lama berstatus `D` (terhapus di working tree, belum di-commit): `AGENTS.md`, `AUDIT.md`, `CHANGELOG_SIMPEKA.md`, `CLAUDE.md`, `README.md`, `TODO_SIMPEKA.md`, `docs/CHANGELOG_SIMPEKA.md`, `docs/TODO_SIMPEKA.md`. File dokumentasi baru di `docs/` berstatus untracked. Jangan mengembalikan file terhapus atau meng-commit tanpa instruksi pemilik repo.
+Sejak audit, dokumentasi `docs/` telah di-commit dan di-push ke remote `personal/main`; perubahan fitur shift/hari libur dan pembaruan dokumentasi ini masih berada di working tree (belum di-commit). Delapan file lama tetap berstatus `D` (terhapus di working tree, belum di-commit): `AGENTS.md`, `AUDIT.md`, `CHANGELOG_SIMPEKA.md`, `CLAUDE.md`, `README.md`, `TODO_SIMPEKA.md`, `docs/CHANGELOG_SIMPEKA.md`, `docs/TODO_SIMPEKA.md`. Jangan mengembalikan file terhapus atau meng-commit tanpa instruksi pemilik repo.
 
 ## 3. Batasan Desain Lain
 
@@ -107,7 +107,8 @@ Saat audit, `git status` memperlihatkan delapan file lama berstatus `D` (terhapu
 |---|---|---|
 | KI-11 | Nilai status tidak semua dibatasi DB | Hanya `role` dan `status_akun` yang berupa enum/CHECK (SQLite). `status_kepegawaian`, `status_kehadiran`, `cuti.status`, dan `jenis_cuti` divalidasi aplikasi; impor SQL langsung dapat memasukkan nilai tidak sah |
 | KI-12 | Kebijakan cuti sederhana | Tidak ada saldo/kuota cuti, batas durasi, pembatalan oleh karyawan, atau lampiran bukti (mis. surat sakit). Cuti hanya dicek bentrok terhadap pengajuan `Menunggu`/`Disetujui` milik karyawan yang sama |
-| — | Satu jadwal dan satu lokasi global | `pengaturan_jam_kerja` dan `pengaturan_lokasi` adalah singleton `id=1`; tidak ada multi-cabang, shift bergilir, atau hari libur nasional |
+| — | Dua shift tetap dan satu lokasi global | `pengaturan_jam_kerja` hanya mengenal `pagi` dan `malam` untuk seluruh karyawan; tidak ada multi-cabang, shift lebih dari dua, atau rotasi shift per karyawan. `pengaturan_lokasi` tetap singleton `id=1` |
+| — | Hari libur manual per tanggal | Admin menambah/menghapus satu tanggal libur; belum ada kalender libur nasional otomatis atau hari libur berulang tahunan |
 | — | Tidak ada presensi di luar hari kerja | Karyawan tidak dapat presensi pada hari yang tidak dipilih di `hari_kerja`; tidak ada mekanisme lembur/akhir pekan |
 | — | Presensi pulang wajib dalam jendela | Lewat batas → harus verifikasi admin `Lupa Presensi Pulang`; tidak ada koreksi presensi karyawan sendiri |
 | — | Laporan hanya CSV | Tidak ada PDF/XLSX native; ekspor memakai delimiter `;` untuk kompatibilitas Excel lokal |
@@ -124,6 +125,8 @@ Saat audit, `git status` memperlihatkan delapan file lama berstatus `D` (terhapu
 - Perilaku pada browser lama/mobile tertentu, khususnya Geolocation dan `Intl.DateTimeFormat` zona waktu.
 - Celah keamanan dependensi (`composer audit`, `npm audit` belum dijalankan).
 - Perilaku caching route (`route:cache`) dengan closure route `/`; uji sebelum mengandalkan.
+- Migrasi data produksi dengan lebih dari dua record `pengaturan_jam_kerja`: migration hanya memetakan record pertama ke `pagi` dan kedua ke `malam`; record ketiga dan seterusnya tetap `jenis_shift = NULL` dan tidak dikenali aplikasi. Unique index tetap dapat dibuat karena beberapa NULL diizinkan. Periksa jumlah record sebelum migrasi produksi.
+- Interaksi JS terbaru (tombol konfirmasi tutup/buka presensi, hapus hari libur, modal edit) belum diuji browser/E2E; test yang ada berfokus pada respons server dan HTML.
 
 ## 5. Rekomendasi Perbaikan Berurutan
 
