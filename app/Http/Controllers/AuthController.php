@@ -41,7 +41,7 @@ class AuthController extends Controller
         ]);
 
         // Safe diagnostic fingerprint: allows matching image generation to login input without logging the code.
-        \\Illuminate\\Support\\Facades\\Log::info('CAPTCHA image generated', [
+        \Illuminate\Support\Facades\Log::info('CAPTCHA image generated', [
             'captcha_id' => $captchaId,
             'code_fingerprint' => substr(hash('sha256', strtoupper($code)), 0, 16),
         ]);
