@@ -55,12 +55,6 @@ class AuthController extends Controller
 
         $code = (string) $captchaPayload['code'];
 
-        // Safe diagnostic fingerprint: allows matching image generation to login input without logging the code.
-        \Illuminate\Support\Facades\Log::info('CAPTCHA image generated', [
-            'captcha_id' => $captchaId,
-            'code_fingerprint' => substr(hash('sha256', strtoupper($code)), 0, 16),
-        ]);
-
         $width = 170;
         $height = 52;
         $image = imagecreatetruecolor($width, $height);
@@ -136,24 +130,6 @@ class AuthController extends Controller
         $captchaKey = self::CAPTCHA_SESSION_KEY.'.'.$credentials['captcha_id'];
         $captchaPayload = $request->session()->pull($captchaKey);
         $captchaIsValid = $this->captchaMatches($captchaPayload, $credentials['captcha']);
-
-        // Diagnostic metadata only: never write the CAPTCHA code or user input to logs.
-        \Illuminate\Support\Facades\Log::info('CAPTCHA login verification', [
-            'session_fingerprint' => substr(hash('sha256', $request->session()->getId()), 0, 12),
-            'captcha_id' => $credentials['captcha_id'],
-            'payload_found' => is_array($captchaPayload),
-            'payload_has_required_fields' => is_array($captchaPayload)
-                && isset($captchaPayload['code'], $captchaPayload['expires_at']),
-            'payload_not_expired' => is_array($captchaPayload)
-                && isset($captchaPayload['expires_at'])
-                && now()->timestamp <= (int) $captchaPayload['expires_at'],
-            'input_length' => strlen(trim($credentials['captcha'])),
-            'input_fingerprint' => substr(hash('sha256', strtoupper(trim($credentials['captcha']))), 0, 16),
-            'stored_code_fingerprint' => is_array($captchaPayload) && isset($captchaPayload['code'])
-                ? substr(hash('sha256', strtoupper((string) $captchaPayload['code'])), 0, 16)
-                : null,
-            'captcha_matches' => $captchaIsValid,
-        ]);
 
         $key = Str::lower($credentials['email']).'|'.$request->ip();
 
