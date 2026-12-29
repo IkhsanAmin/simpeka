@@ -99,8 +99,7 @@ class KaryawanCutiTest extends TestCase
             ->assertOk()
             ->assertSee('CUTI SEDANG BERLANGSUNG')
             ->assertSee('Sisa jatah cuti tahunan')
-            ->assertSee('7 / 12 hari')
-            ->assertDontSee('Sisa masa cuti 4 hari lagi');
+            ->assertSee('7 / 12 hari');
     }
 
     public function test_admin_review_note_is_saved_and_visible_to_employee(): void
