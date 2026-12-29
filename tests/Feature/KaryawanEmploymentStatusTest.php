@@ -673,14 +673,14 @@ class KaryawanEmploymentStatusTest extends TestCase
         $this->assertDatabaseHas('riwayat_skors', [
             'id' => $riwayatSkors->id,
             'pengguna_id' => $employee->id,
-            'tanggal_mulai' => '2026-12-21 00:00:00',
-            'tanggal_akhir' => '2026-12-29 00:00:00',
+            'tanggal_mulai' => '2026-12-21',
+            'tanggal_akhir' => '2026-12-29',
             'alasan' => 'Alasan diperbarui',
         ]);
         $this->assertDatabaseHas('pengguna', [
             'id' => $employee->id,
-            'tanggal_mulai_skors' => '2026-12-21 00:00:00',
-            'tanggal_akhir_skors' => '2026-12-29 00:00:00',
+            'tanggal_mulai_skors' => '2026-12-21',
+            'tanggal_akhir_skors' => '2026-12-29',
             'alasan_skors' => 'Alasan diperbarui',
         ]);
     }
