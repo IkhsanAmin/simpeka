@@ -1,6 +1,6 @@
 # Known Issues — SIMPEKA
 
-Disusun dari audit kode dan database lokal per 25 Desember 2026, lalu diperbarui 28 Desember 2026 setelah implementasi shift Pagi/Malam dan hari libur. Dokumen ini membedakan **defect/inkonsistensi terkonfirmasi**, **batasan desain**, dan **hal yang belum diverifikasi**. Temuan yang sudah tidak berlaku karena fitur baru telah disesuaikan.
+Disusun dari audit kode dan database lokal per 25 Desember 2026, lalu diperbarui 28 Desember 2026 setelah implementasi shift Pagi/Malam dan hari libur, serta 29 Desember 2026 setelah implementasi jatah cuti tahunan. Dokumen ini membedakan **defect/inkonsistensi terkonfirmasi**, **batasan desain**, dan **hal yang belum diverifikasi**. Temuan yang sudah tidak berlaku karena fitur baru telah disesuaikan.
 
 ## 1. Ringkasan Prioritas
 
@@ -17,7 +17,7 @@ Disusun dari audit kode dan database lokal per 25 Desember 2026, lalu diperbarui
 | KI-09 | Chart.js dari CDN tanpa SRI; header keamanan/CSP belum dikonfigurasi | Sedang | Terkonfirmasi |
 | KI-10 | Filter `status_kepegawaian` diterima backend tetapi tidak ada kontrol di form daftar karyawan | Rendah | Terkonfirmasi |
 | KI-11 | Sebagian status domain tidak dibatasi CHECK/constraint database | Rendah | Batasan desain |
-| KI-12 | Bentrok/kuota cuti: tidak ada constraint eksklusif, batas durasi, atau saldo cuti | Rendah | Batasan desain |
+| KI-12 | Bentrok/kuota cuti: kuota tahunan tersedia, tetapi tidak ada constraint eksklusif, batas durasi, atau pembatalan cuti | Rendah | Batasan desain |
 | KI-13 | Riwayat working tree: file dokumentasi lama berstatus terhapus dan belum di-commit | Rendah (repo) | Terkonfirmasi |
 | KI-14 | Perilaku no-JS, browser, dan beberapa jalur UI belum diuji otomatis | Rendah–Sedang | Belum diverifikasi |
 
@@ -99,14 +99,14 @@ Koordinat GPS berasal dari browser dan dikirim ke server. Server memeriksa jarak
 
 ### KI-13 — Kondisi working tree
 
-Sejak audit, dokumentasi `docs/` telah di-commit dan di-push ke remote `personal/main`; perubahan fitur shift/hari libur dan pembaruan dokumentasi ini masih berada di working tree (belum di-commit). Delapan file lama tetap berstatus `D` (terhapus di working tree, belum di-commit): `AGENTS.md`, `AUDIT.md`, `CHANGELOG_SIMPEKA.md`, `CLAUDE.md`, `README.md`, `TODO_SIMPEKA.md`, `docs/CHANGELOG_SIMPEKA.md`, `docs/TODO_SIMPEKA.md`. Jangan mengembalikan file terhapus atau meng-commit tanpa instruksi pemilik repo.
+Sejak audit, dokumentasi `docs/` serta fitur shift/hari libur telah di-commit dan di-push ke remote `personal/main` (hingga `bf91101`). Perubahan jatah cuti tahunan 29 Desember 2026 disertai pembaruan dokumentasi pada commit yang sama. Saat verifikasi tidak ada file lama berstatus `D` di working tree.
 
 ## 3. Batasan Desain Lain
 
 | ID | Batasan | Catatan |
 |---|---|---|
 | KI-11 | Nilai status tidak semua dibatasi DB | Hanya `role` dan `status_akun` yang berupa enum/CHECK (SQLite). `status_kepegawaian`, `status_kehadiran`, `cuti.status`, dan `jenis_cuti` divalidasi aplikasi; impor SQL langsung dapat memasukkan nilai tidak sah |
-| KI-12 | Kebijakan cuti sederhana | Tidak ada saldo/kuota cuti, batas durasi, pembatalan oleh karyawan, atau lampiran bukti (mis. surat sakit). Cuti hanya dicek bentrok terhadap pengajuan `Menunggu`/`Disetujui` milik karyawan yang sama |
+| KI-12 | Kebijakan cuti sederhana | Kuota cuti tahunan tersedia (default 12 hari kerja efektif per tahun kalender; hanya `Cuti tahunan` `Menunggu`/`Disetujui`). Tidak ada batas durasi per pengajuan, carry-over antar tahun, pembatalan oleh karyawan, lampiran bukti (mis. surat sakit), atau constraint eksklusif rentang tanggal; `Izin`/`Sakit`/`Keperluan mendesak` tetap tanpa kuota |
 | — | Dua shift tetap dan satu lokasi global | `pengaturan_jam_kerja` hanya mengenal `pagi` dan `malam` untuk seluruh karyawan; tidak ada multi-cabang, shift lebih dari dua, atau rotasi shift per karyawan. `pengaturan_lokasi` tetap singleton `id=1` |
 | — | Hari libur manual per tanggal | Admin menambah/menghapus satu tanggal libur; belum ada kalender libur nasional otomatis atau hari libur berulang tahunan |
 | — | Tidak ada presensi di luar hari kerja | Karyawan tidak dapat presensi pada hari yang tidak dipilih di `hari_kerja`; tidak ada mekanisme lembur/akhir pekan |
@@ -135,4 +135,4 @@ Sejak audit, dokumentasi `docs/` telah di-commit dan di-push ke remote `personal
 3. Pindah ke MySQL untuk produksi, tambahkan test MySQL dan penanganan error paralel.
 4. Tambahkan reset/ganti password aman dan invalidasi session saat password berubah.
 5. Lengkapi filter UI dan pesan validasi; tambahkan test browser untuk alur kritis.
-6. Rencanakan fitur lanjutan (kuota cuti, multi-lokasi, API) melalui [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+6. Rencanakan fitur lanjutan (multi-lokasi, API, lampiran/pembatalan cuti) melalui [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).

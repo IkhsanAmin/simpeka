@@ -7,12 +7,15 @@ use App\Models\PengaturanLokasi;
 use App\Models\Pengguna;
 use App\Models\Presensi;
 use App\Services\JadwalShiftService;
+use App\Services\JatahCutiService;
 use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly JadwalShiftService $jadwalShift)
-    {
+    public function __construct(
+        private readonly JadwalShiftService $jadwalShift,
+        private readonly JatahCutiService $jatahCutiService
+    ) {
     }
 
     public function admin()
@@ -147,20 +150,18 @@ class DashboardController extends Controller
             ->orderBy('tanggal_selesai')
             ->get();
 
-        $jumlahCutiMenunggu = $pengguna->cuti()
-            ->where('status', 'Menunggu')
-            ->count();
+        $jatahCuti = $this->jatahCutiService->ringkasanCuti($pengguna);
 
         $lokasiKantor = PengaturanLokasi::kantor();
 
         return view('karyawan.dashboard', compact(
             'pengguna',
+            'jatahCuti',
             'presensiHariIni',
             'riwayatPresensi',
             'totalPresensi',
             'cutiTerbaru',
             'cutiSedangBerlangsung',
-            'jumlahCutiMenunggu',
             'lokasiKantor',
             'zonaWaktu',
             'hariKerjaHariIni',

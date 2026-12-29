@@ -5,9 +5,9 @@
 | Item | Hasil |
 |---|---|
 | Perintah | `php artisan test --compact` |
-| Tanggal verifikasi | 28 Desember 2026 |
+| Tanggal verifikasi | 29 Desember 2026 |
 | Framework | PHPUnit `^12.5.12` |
-| Hasil | **171 passed, 992 assertions** |
+| Hasil | **186 passed, 1074 assertions** |
 | Database test | SQLite `:memory:` |
 | CI | GitHub Actions `Laravel Tests` (PHP 8.3) |
 
@@ -38,7 +38,7 @@
 
 ## 3. Sebaran Test per File
 
-Jumlah berikut berasal dari `php artisan test --list-tests` pada verifikasi 28 Desember 2026.
+Jumlah berikut berasal dari `php artisan test --list-tests` pada verifikasi 29 Desember 2026.
 
 | File test | Jumlah test | Fokus |
 |---|---:|---|
@@ -46,8 +46,9 @@ Jumlah berikut berasal dari `php artisan test --list-tests` pada verifikasi 28 D
 | `tests/Feature/DashboardDataTest.php` | 4 | Data dashboard admin dan karyawan |
 | `tests/Feature/ExampleTest.php` | 1 | Test contoh route dasar |
 | `tests/Feature/HariLiburTest.php` | 6 | CRUD hari libur, tutup/buka presensi hari ini, blokir presensi, data lama tetap, akses role |
+| `tests/Feature/JatahCutiTest.php` | 14 | Kartu shift Pengaturan, jatah cuti tahunan, hari kerja efektif + libur + shift, kuota Menunggu/Disetujui, lintas tahun, tampilan karyawan/admin |
 | `tests/Feature/KaryawanAccountDeactivationTest.php` | 1 | Penonaktifan akun karyawan |
-| `tests/Feature/KaryawanCutiTest.php` | 19 | Pengajuan cuti karyawan, validasi, bentrok, persetujuan/penolakan admin |
+| `tests/Feature/KaryawanCutiTest.php` | 19 | Pengajuan cuti karyawan, validasi, bentrok, persetujuan/penolakan admin, sisa jatah cuti |
 | `tests/Feature/KaryawanEmploymentStatusTest.php` | 33 | CRUD/validasi status kepegawaian, riwayat, skors, aktivasi otomatis |
 | `tests/Feature/LaporanCutiTest.php` | 7 | Laporan cuti admin, filter, ekspor CSV |
 | `tests/Feature/LaporanPresensiTest.php` | 12 | Laporan presensi admin, filter tanggal/karyawan/shift, ringkasan, ekspor CSV |
@@ -59,7 +60,7 @@ Jumlah berikut berasal dari `php artisan test --list-tests` pada verifikasi 28 D
 | `tests/Feature/ShiftAttendanceTest.php` | 6 | Jendela masuk/pulang per shift, batas tepat, jeda antar-shift, akhir pekan, presensi ganda lintas shift, edit jadwal langsung tanpa rekalkulasi |
 | `tests/Feature/ShiftMonitoringTest.php` | 4 | Cutoff shift terakhir, verifikasi lupa pulang per record, verifikasi tidak bergantung hari kerja sekarang, info shift dashboard |
 | `tests/Unit/ExampleTest.php` | 1 | Test contoh unit |
-| **Total** | **171** | **992 assertions** |
+| **Total** | **186** | **1074 assertions** |
 
 Angka dapat berubah ketika test baru ditambahkan; perbarui tabel ini bila menjalankan audit berikutnya.
 
@@ -111,7 +112,7 @@ Tidak ada job untuk Pint, npm build, MySQL, browser/E2E, coverage threshold, ata
 - Jadwal shift Pagi/Malam: default, validasi overlap dan tengah malam, shift lain otomatis, edit jadwal saat berjalan tanpa menghitung ulang record lama, satu presensi per hari lintas shift.
 - Hari libur: CRUD, tutup/buka presensi hari ini, blokir masuk/pulang, peringatan record lama, libur hanya satu hari, dan monitoring/dashboard.
 - Status kepegawaian, riwayat, skors, dan aktivasi otomatis (termasuk batas tanggal).
-- Pengajuan cuti, bentrok cuti, keputusan admin, dan hak akses.
+- Pengajuan cuti, bentrok cuti, keputusan admin, hak akses, kuota cuti tahunan (hari kerja efektif, libur, lintas tahun), dan tampilan sisa jatah.
 - Monitoring presensi: antrean tidak hadir setelah shift terakhir, lupa pulang per shift, batas waktu verifikasi.
 - Pengaturan lokasi, dua shift, dan hari kerja.
 - Laporan presensi/cuti beserta filter (termasuk filter shift), kolom shift, dan keamanan ekspor CSV.

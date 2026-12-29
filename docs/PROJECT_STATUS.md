@@ -1,8 +1,8 @@
 # Project Status — SIMPEKA
 
-**Snapshot terbaru:** 28 Desember 2026
-**Branch:** `main` · **Commit terakhir:** `0a5330e` (dokumentasi) · **Perubahan shift/hari libur:** belum di-commit
-**Kesimpulan singkat:** MVP fungsional untuk presensi GPS, cuti, dua shift otomatis, dan hari libur sudah berjalan serta teruji di SQLite, tetapi **belum production-ready** tanpa hardening keamanan, deployment, pengujian browser, dan migrasi database.
+**Snapshot terbaru:** 29 Desember 2026 (sebelum commit fitur jatah cuti tahunan)
+**Branch:** `main` · **Commit terakhir sebelum perubahan ini:** `bf91101` (dokumentasi)
+**Kesimpulan singkat:** MVP fungsional untuk presensi GPS, cuti dengan kuota tahunan, dua shift otomatis, dan hari libur sudah berjalan serta teruji di SQLite, tetapi **belum production-ready** tanpa hardening keamanan, deployment, pengujian browser, dan migrasi database.
 
 ## 1. Status Implementasi Fitur
 
@@ -13,22 +13,22 @@
 | Manajemen karyawan | Selesai | Tambah/detail/ubah; tanpa hard delete; filter UI sebagian |
 | Status kepegawaian + riwayat | Selesai | 5 status; riwayat tercatat |
 | Skors otomatis | Selesai | Scheduler `00:05` + fallback login/daftar karyawan; ada isu zona waktu |
-| Pengaturan lokasi, dua shift, & hari libur | Selesai | Lokasi singleton; shift `pagi`/`malam` unik dan otomatis berulang; libur manual per tanggal |
+| Pengaturan lokasi, dua shift, jatah cuti, & hari libur | Selesai | Lokasi singleton; shift `pagi`/`malam` unik dan otomatis berulang; kartu shift dapat diklik; jatah cuti tahunan default 12; libur manual per tanggal |
 | Presensi GPS masuk/pulang | Selesai | Validasi radius, libur, shift, toleransi, batas pulang; JSON internal |
 | Monitoring & verifikasi presensi | Selesai | Tidak Hadir setelah shift terakhir, lupa pulang per shift, kolom shift |
-| Cuti/izin | Selesai | Pengajuan + persetujuan/penolakan; tanpa kuota/saldo |
+| Cuti/izin | Selesai | Pengajuan + persetujuan/penolakan; kuota tahunan 12 hari kerja efektif untuk Cuti tahunan; izin/sakit/keperluan mendesak tanpa kuota |
 | Rekam presensi & laporan | Selesai | Filter shift pada laporan/CSV, kolom shift, pagination |
-| Pengujian otomatis | Baik untuk domain PHP | 171 test lulus, 992 assertion; tanpa browser/MySQL test |
+| Pengujian otomatis | Baik untuk domain PHP | 186 test lulus, 1074 assertion; tanpa browser/MySQL test |
 | CI | Ada (test saja) | GitHub Actions PHP 8.3, SQLite memory |
 | Deployment production | **Belum ada** | Tidak ada artefak deploy/konfigurasi server |
-| Dokumentasi | Lengkap (22 file) | Di-commit `0a5330e`; pembaruan 28 Desember 2026 belum di-commit |
+| Dokumentasi | Lengkap (22 file) | Pembaruan 29 Desember 2026 disertakan pada commit fitur jatah cuti tahunan |
 
 ## 2. Kualitas dan Verifikasi
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `php artisan test` | **171 passed, 992 assertions** (SQLite in-memory, 28 Desember 2026) |
-| `php artisan migrate:status` / `migrate` | 20 migration proyek `Ran` di database lokal; 2 migration shift/libur berhasil dijalankan |
+| `php artisan test` | **186 passed, 1074 assertions** (SQLite in-memory, 29 Desember 2026) |
+| `php artisan migrate:status` / `migrate` | 22 migration proyek `Ran` di database lokal; migration jatah cuti tahunan berhasil dijalankan |
 | `php -l` file PHP yang diubah | Tidak ada syntax error |
 | `php artisan view:cache` / `view:clear` | Sukses |
 | CI workflow | Ada untuk push `main`/`audit/tahap-1-auth` dan PR ke `main`; hanya test |
@@ -44,7 +44,7 @@
 | Tabel | Jumlah | Catatan |
 |---|---:|---|
 | `pengguna` | 4 | Data lokal; jumlah dapat berubah |
-| `pengaturan_lokasi` | 1 | `Kantor Utama`, radius 100, koordinat NULL |
+| `pengaturan_lokasi` | 1 | `Kantor Utama`, radius 100, koordinat NULL, `jatah_cuti_tahunan = 12` |
 | `pengaturan_jam_kerja` | 1 | Record lama dipetakan ke `pagi` (`08:00–22:00`, toleransi 10, batas 60); `malam` belum dibuat |
 | `presensi`, `cuti`, `hari_libur`, riwayat | 0 | — |
 
@@ -78,14 +78,14 @@
 
 ## 6. Kondisi Repositori
 
-- Commit terakhir: `0a5330e` (`docs: add complete SIMPEKA project documentation`) di branch `main`.
-- Perubahan fitur shift/hari libur dan pembaruan dokumentasi masih berada di working tree (modified/untracked, belum di-commit).
-- Delapan file lama berstatus `D` (terhapus di working tree, belum di-commit): `AGENTS.md`, `AUDIT.md`, `CHANGELOG_SIMPEKA.md`, `CLAUDE.md`, `README.md`, `TODO_SIMPEKA.md`, `docs/CHANGELOG_SIMPEKA.md`, `docs/TODO_SIMPEKA.md`.
-- Tidak ada tag rilis. File terhapus **tidak** dipulihkan karena mungkin merupakan bagian dari pekerjaan pemilik repo. `docs/README.md` adalah indeks dokumentasi, bukan pengganti `README.md` root.
+- Commit terakhir sebelum fitur ini: `bf91101` (`docs: update PROJECT_OVERVIEW.md`) di branch `main`; fitur shift/hari libur dan dokumentasi sebelumnya sudah di-commit dan di-push.
+- Fitur jatah cuti tahunan beserta pembaruan dokumentasi ini berada pada commit yang sama setelah snapshot.
+- Tidak ada file lama berstatus `D` di working tree saat verifikasi 29 Desember 2026.
+- Tidak ada tag rilis. `docs/README.md` adalah indeks dokumentasi, bukan pengganti `README.md` root.
 
 ## 7. Langkah Berikutnya
 
-1. Tinjau dan commit perubahan fitur shift/hari libur beserta dokumentasinya bila diminta; putuskan nasib file lama yang terhapus.
+1. Tinjau hasil commit fitur jatah cuti tahunan dan dokumentasinya sebelum push bila diperlukan.
 2. Sesuaikan jadwal `pagi` lama di Pengaturan Kantor dan isi koordinat kantor sebelum uji coba presensi lokal.
 3. Kerjakan perbaikan P0 di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md): konsistensi zona waktu, hardening production, dan rencana MySQL.
 4. Tambahkan test browser (termasuk tombol tutup/buka presensi dan hapus hari libur) dan job CI MySQL.

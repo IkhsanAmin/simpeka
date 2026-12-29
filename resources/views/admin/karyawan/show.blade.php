@@ -33,6 +33,7 @@
             <div class="employee-detail-stat"><small>Status Akun</small><strong>{{ $karyawan->status_akun }}</strong></div>
             <div class="employee-detail-stat"><small>Total Presensi</small><strong>{{ $totalPresensi }}</strong></div>
             <div class="employee-detail-stat"><small>Total Pengajuan Cuti</small><strong>{{ $totalCuti }}</strong></div>
+            <div class="employee-detail-stat"><small>Sisa Jatah Cuti</small><strong>{{ $jatahCuti['sisa'] }} / {{ $jatahCuti['jatah'] }} hari</strong></div>
             @if ($karyawan->tanggal_keluar)
                 <div class="employee-detail-stat"><small>Tanggal Keluar</small><strong>{{ $karyawan->tanggal_keluar->format('d M Y') }}</strong></div>
             @endif

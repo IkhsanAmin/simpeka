@@ -13,6 +13,7 @@ class PengaturanLokasi extends Model
         'latitude',
         'longitude',
         'radius_meter',
+        'jatah_cuti_tahunan',
     ];
 
     protected function casts(): array
@@ -21,6 +22,7 @@ class PengaturanLokasi extends Model
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'radius_meter' => 'integer',
+            'jatah_cuti_tahunan' => 'integer',
         ];
     }
 

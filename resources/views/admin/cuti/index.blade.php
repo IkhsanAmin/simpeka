@@ -38,7 +38,12 @@
                     @forelse ($cuti as $item)
                         <tr>
                             <td>{{ $cuti->firstItem() + $loop->index }}</td>
-                            <td>{{ $item->pengguna?->nama ?? 'Pengguna tidak ditemukan' }}</td>
+                            <td>
+                                {{ $item->pengguna?->nama ?? 'Pengguna tidak ditemukan' }}
+                                @if ($item->pengguna && isset($ringkasanCuti[$item->pengguna->id]))
+                                    <small class="admin-cuti-quota">Sisa jatah cuti: {{ $ringkasanCuti[$item->pengguna->id]['sisa'] }}/{{ $ringkasanCuti[$item->pengguna->id]['jatah'] }} hari ({{ $ringkasanCuti[$item->pengguna->id]['tahun'] }})</small>
+                                @endif
+                            </td>
                             <td class="admin-cuti-nowrap">{{ $item->tanggal_diajukan?->format('d-m-Y H:i') ?? '-' }}</td>
                             <td class="admin-cuti-nowrap">{{ $item->tanggal_mulai?->format('d-m-Y') ?? '-' }}</td>
                             <td class="admin-cuti-nowrap">{{ $item->tanggal_selesai?->format('d-m-Y') ?? '-' }}</td>

@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cuti;
 use App\Models\Pengguna;
+use App\Services\JatahCutiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CutiController extends Controller
 {
-    public function index()
+    public function index(JatahCutiService $jatahCutiService)
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
 
@@ -19,7 +20,12 @@ class CutiController extends Controller
             ->orderByDesc('tanggal_diajukan')
             ->paginate(10);
 
-        return view('admin.cuti.index', compact('cuti'));
+        $ringkasanCuti = $cuti->getCollection()
+            ->mapWithKeys(fn ($item) => $item->pengguna
+                ? [$item->pengguna->id => $jatahCutiService->ringkasanCuti($item->pengguna)]
+                : []);
+
+        return view('admin.cuti.index', compact('cuti', 'ringkasanCuti'));
     }
 
     public function updateStatus(Request $request, Cuti $cuti)

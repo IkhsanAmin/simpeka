@@ -253,6 +253,7 @@ class PengaturanJamKerjaTest extends TestCase
             'latitude' => '-7.7700000',
             'longitude' => '110.3700000',
             'radius_meter' => 100,
+            'jatah_cuti_tahunan' => 12,
             'nama_pengaturan' => 'Jam Kerja Reguler',
             'jam_masuk' => '08:00',
             'jam_pulang' => '15:00',

@@ -212,6 +212,7 @@ Parameter path `{karyawan}` hanya dicari pada pengguna ber-role `karyawan`; ID a
 | `nama_lokasi` | Wajib, string maks. 100 |
 | `latitude`, `longitude` | Wajib, numerik `-90..90` / `-180..180` |
 | `radius_meter` | Wajib, integer `10..1000` |
+| `jatah_cuti_tahunan` | Wajib, integer `0..365`; jatah hari kerja efektif Cuti tahunan per karyawan per tahun kalender (default 12) |
 | `nama_pengaturan` | Wajib, string maks. 100 |
 | `jam_masuk` | Wajib, `H:i` |
 | `jam_pulang` | Wajib, `H:i`, setelah `jam_masuk` |
@@ -221,7 +222,7 @@ Parameter path `{karyawan}` hanya dicari pada pengguna ber-role `karyawan`; ID a
 | `hari_kerja` | Wajib, array minimal 1 |
 | `hari_kerja.*` | Integer `1..7` (1 = Senin, 7 = Minggu), unik per array |
 
-Jendela operasional `[jam_masuk, jam_pulang + batas_presensi_pulang_menit)` shift yang disimpan tidak boleh tumpang tindih dengan shift lain pada hari kerja yang sama; error dikembalikan pada key `jam_masuk`. Bila shift lain belum ada, shift itu dibuat otomatis dengan default (`pagi` 08:00–15:00, `malam` 16:00–22:00, toleransi 15, batas 30, Senin–Jumat) dan zona waktu yang sama. Mengubah jadwal tidak menghitung ulang `waktu_masuk`, `waktu_pulang`, atau `menit_terlambat` record lama.
+Jendela operasional `[jam_masuk, jam_pulang + batas_presensi_pulang_menit)` shift yang disimpan tidak boleh tumpang tindih dengan shift lain pada hari kerja yang sama; error dikembalikan pada key `jam_masuk`. Bila shift lain belum ada, shift itu dibuat otomatis dengan default (`pagi` 08:00–15:00, `malam` 16:00–22:00, toleransi 15, batas 30, Senin–Jumat) dan zona waktu yang sama. Mengubah jadwal tidak menghitung ulang `waktu_masuk`, `waktu_pulang`, atau `menit_terlambat` record lama. `jatah_cuti_tahunan` disimpan ke `pengaturan_lokasi` (`id=1`) dalam transaksi yang sama; halaman `GET /admin/pengaturan` menampilkan kartu shift sebagai tautan `?shift=pagi|malam` (bukan dropdown) dan input jatah cuti tahunan.
 
 **Body `POST /admin/hari-libur`**
 
@@ -243,6 +244,17 @@ Jendela operasional `[jam_masuk, jam_pulang + batas_presensi_pulang_menit)` shif
 | POST | `/karyawan/cuti` | `karyawan.cuti.store` | `Karyawan\CutiController@store` | Redirect dengan flash/error |
 | POST | `/karyawan/presensi/masuk` | `karyawan.presensi.masuk` | `PresensiController@masuk` | JSON; `throttle:10,1` |
 | POST | `/karyawan/presensi/pulang` | `karyawan.presensi.pulang` | `PresensiController@pulang` | JSON; `throttle:10,1` |
+
+**Body `POST /karyawan/cuti`**
+
+| Field | Aturan |
+|---|---|
+| `jenis_cuti` | Wajib, `Cuti tahunan`, `Izin`, `Sakit`, atau `Keperluan mendesak` |
+| `tanggal_mulai` | Wajib, tanggal hari ini atau setelahnya (zona aplikasi) |
+| `tanggal_selesai` | Wajib, tanggal `>= tanggal_mulai` |
+| `alasan` | Wajib, string 5–2000 karakter setelah trim |
+
+Pengajuan ditolak bila bentrok dengan pengajuan `Menunggu`/`Disetujui` milik karyawan yang sama. Untuk `Cuti tahunan`, server menghitung hari kerja efektif per tahun kalender (hari kerja minimal satu shift dan bukan `hari_libur`; fallback Senin–Jumat bila jadwal belum ada), menolak bila 0 hari efektif atau melebihi sisa jatah tahunan (`pengaturan_lokasi.jatah_cuti_tahunan`, default 12), lalu menyimpan status `Menunggu`. `Izin`, `Sakit`, dan `Keperluan mendesak` tidak dibatasi kuota. Error kuota dikembalikan pada key `tanggal_mulai`. `GET /karyawan/cuti` dan dashboard menampilkan sisa jatah cuti tahunan tahun berjalan.
 
 ## 5. Filter Halaman (Query String)
 

@@ -20,7 +20,7 @@ flowchart TB
 
     subgraph Domain["Domain / Service"]
         Models[Eloquent Models\nPengguna, Presensi, Cuti,\nPengaturan*, Riwayat*, HariLibur]
-        Service[SkorsService\nJadwalShiftService]
+        Service[SkorsService\nJadwalShiftService\nJatahCutiService]
         Commands[Console Commands\nsimpeka:admin, karyawan:akhiri-skors]
         Schedule[routes/console.php\nSchedule]
     end
@@ -66,6 +66,7 @@ simpeka/
 │   ├── Providers/AppServiceProvider.php # kosong (tidak ada binding)
 │   └── Services/
 │       ├── JadwalShiftService.php       # resolusi shift, libur, jendela waktu
+│       ├── JatahCutiService.php         # sisa kuota cuti tahunan, hari kerja efektif
 │       └── SkorsService.php
 ├── bootstrap/app.php                    # alias middleware 'role', health '/up'
 ├── config/
@@ -75,7 +76,7 @@ simpeka/
 ├── database/
 │   ├── database.sqlite
 │   ├── factories/PenggunaFactory.php
-│   ├── migrations/                      # 20 file migration
+│   ├── migrations/                      # 22 file migration
 │   └── seeders/                         # kosong (tanpa kredensial)
 ├── public/
 │   ├── css/                             # 12 file CSS per halaman/fitur
@@ -92,7 +93,7 @@ simpeka/
 │   ├── web.php                          # 37 route
 │   └── console.php                      # jadwal harian skors
 ├── tests/
-│   ├── Feature/                         # 16 file test fitur
+│   ├── Feature/                         # 17 file test fitur
 │   └── Unit/ExampleTest.php
 └── .github/workflows/tests.yml
 ```
@@ -102,17 +103,18 @@ simpeka/
 | Modul | Controller/Service | Model utama | View |
 |---|---|---|---|
 | Autentikasi | `AuthController` | `Pengguna` | `auth/login.blade.php` |
-| Dashboard | `DashboardController` (`admin`, `karyawan`) + `JadwalShiftService` | `Presensi`, `Cuti`, `Pengguna`, `Pengaturan*`, `HariLibur` | `admin/dashboard`, `karyawan/dashboard` |
+| Dashboard | `DashboardController` (`admin`, `karyawan`) + `JadwalShiftService` + `JatahCutiService` | `Presensi`, `Cuti`, `Pengguna`, `Pengaturan*`, `HariLibur` | `admin/dashboard`, `karyawan/dashboard` |
 | Presensi karyawan | `PresensiController` + `JadwalShiftService` | `Presensi`, `PengaturanLokasi`, `PengaturanJamKerja`, `HariLibur` | `karyawan/dashboard` (mode presensi) |
 | Karyawan (admin) | `Admin\KaryawanController` | `Pengguna`, `RiwayatSkors`, `RiwayatStatusKepegawaian` | `admin/karyawan/*` |
-| Cuti (admin) | `Admin\CutiController` | `Cuti` | `admin/cuti/index` |
-| Cuti (karyawan) | `Karyawan\CutiController` | `Cuti`, `Pengguna` | `karyawan/dashboard` (mode cuti) |
+| Cuti (admin) | `Admin\CutiController` + `JatahCutiService` | `Cuti`, `Pengguna`, `PengaturanLokasi` | `admin/cuti/index` |
+| Cuti (karyawan) | `Karyawan\CutiController` + `JatahCutiService` | `Cuti`, `Pengguna`, `PengaturanLokasi` | `karyawan/dashboard` (mode cuti) |
 | Monitoring | `Admin\MonitoringPresensiController` + `JadwalShiftService` | `Presensi`, `Pengguna`, `Cuti`, `HariLibur` | `admin/monitoring-presensi/index` |
 | Rekam presensi | `Admin\RekamPresensiController` | `Presensi`, `Pengguna` | `admin/rekam-presensi/index` |
 | Laporan | `Admin\LaporanController` | `Presensi`, `Cuti` | `admin/laporan/index`, `cuti` |
-| Pengaturan | `Admin\PengaturanController` + `JadwalShiftService` | `PengaturanLokasi`, `PengaturanJamKerja` | `admin/pengaturan/index` |
+| Pengaturan | `Admin\PengaturanController` + `JadwalShiftService` | `PengaturanLokasi` (termasuk `jatah_cuti_tahunan`), `PengaturanJamKerja` | `admin/pengaturan/index` |
 | Hari libur & tutup presensi | `Admin\HariLiburController` + `JadwalShiftService` | `HariLibur`, `Presensi` | `admin/pengaturan/index`, `admin/dashboard` |
 | Shift otomatis | `JadwalShiftService` dipanggil controller | `PengaturanJamKerja`, `HariLibur`, `Presensi` | — |
+| Jatah cuti tahunan | `JatahCutiService` dipanggil controller cuti/dashboard | `Cuti`, `PengaturanLokasi`, `PengaturanJamKerja`, `HariLibur` | `karyawan/dashboard`, `admin/cuti/index`, `admin/karyawan/show` |
 | Skors otomatis | `SkorsService` + command + schedule | `Pengguna`, `RiwayatStatusKepegawaian` | — |
 
 ## 4. Routing dan Middleware
@@ -222,7 +224,7 @@ sequenceDiagram
 | MVC | Controller → Eloquent Model → Blade View |
 | Active Record | Eloquent model dengan relasi `hasMany`/`belongsTo` |
 | Middleware | `EnsureRole` untuk otorisasi berbasis peran |
-| Service layer (sederhana) | `SkorsService` untuk aktivasi skors; `JadwalShiftService` untuk resolusi dua shift, hari libur, jendela operasional, cutoff, dan zona waktu |
+| Service layer (sederhana) | `SkorsService` untuk aktivasi skors; `JadwalShiftService` untuk resolusi dua shift, hari libur, jendela operasional, cutoff, dan zona waktu; `JatahCutiService` untuk kuota cuti tahunan dan hari kerja efektif |
 | Transaction Script | Logika bisnis utama berada di method controller dengan `DB::transaction` |
 | Singleton config row | `pengaturan_lokasi` tetap satu record `id = 1` (`PengaturanLokasi::kantor()` = `find(1)`); `pengaturan_jam_kerja` memiliki maksimal dua baris unik berdasarkan `jenis_shift` (`pagi`, `malam`) |
 | Referensi jadwal (bukan snapshot penuh) | `presensi.pengaturan_jam_kerja_id` dan `presensi.jenis_shift` mencatat jadwal saat masuk; jam masuk/pulang dan batas verifikasi saat pulang mengikuti pengaturan shift terbaru, sedangkan `waktu_masuk`, `waktu_pulang`, dan `menit_terlambat` lama tidak dihitung ulang |

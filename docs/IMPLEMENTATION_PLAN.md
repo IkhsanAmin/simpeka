@@ -1,6 +1,6 @@
 # Implementation Plan — SIMPEKA
 
-Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026, diperbarui 28 Desember 2026. Fase 0 (audit/dokumentasi) dan implementasi shift Pagi/Malam serta hari libur (bagian 2.1) sudah selesai; item fase lain belum dikerjakan. Urutan mengikuti prioritas risiko; estimasi waktu sengaja tidak dicantumkan karena belum ada perencanaan kapasitas tim.
+Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026, diperbarui 29 Desember 2026. Fase 0 (audit/dokumentasi), implementasi shift Pagi/Malam serta hari libur (bagian 2.1), dan jatah cuti tahunan (bagian 2.2) sudah selesai; item fase lain belum dikerjakan. Urutan mengikuti prioritas risiko; estimasi waktu sengaja tidak dicantumkan karena belum ada perencanaan kapasitas tim.
 
 ## 1. Prinsip Prioritas
 
@@ -17,7 +17,7 @@ Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026, diperbarui
 | Baseline test (historis, 25 Des 2026) | Selesai | 146 passed, 684 assertions |
 | Perubahan source code saat audit | Tidak dilakukan | Working tree source tidak diubah pada pekerjaan dokumentasi audit |
 
-**Tindak lanjut non-teknis:** tinjau dan commit dokumentasi; putuskan nasib delapan file lama yang berstatus terhapus di working tree.
+**Tindak lanjut non-teknis:** dokumentasi sudah di-commit dan di-push; tidak ada file lama berstatus terhapus di working tree per 29 Desember 2026.
 
 ## 2.1 Implementasi 28 Desember 2026 — Shift Pagi/Malam dan Hari Libur (Selesai)
 
@@ -26,10 +26,22 @@ Rencana kerja yang **disarankan** berdasarkan audit 25 Desember 2026, diperbarui
 | Dua shift global otomatis berulang (`pagi`, `malam`) | Selesai | `JadwalShiftService`, migration `jenis_shift`, halaman Pengaturan Kantor, test `ShiftAttendanceTest` |
 | Hari libur manual + tutup/buka presensi hari ini | Selesai | Tabel `hari_libur`, `Admin\HariLiburController`, tombol di pengaturan/dashboard, test `HariLiburTest` |
 | Integrasi monitoring, dashboard, rekam, laporan, CSV | Selesai | Info/kolom shift, filter shift laporan/CSV, cutoff dan verifikasi per shift, test `ShiftMonitoringTest` |
-| Verifikasi | Selesai | 171 passed, 992 assertions; 20 migration `Ran` di lokal; `php -l`, `view:cache` lolos |
-| Dokumentasi | Selesai di working tree | `DATABASE`, `FEATURES`, `ARCHITECTURE`, `KNOWN_ISSUES`, `CHANGELOG`, `PROJECT_STATUS`, `TESTING`, `SETUP`, `AI_CONTEXT`, `DECISIONS`, `DEVELOPMENT_RULES`, `IMPLEMENTATION_PLAN` |
+| Verifikasi | Selesai | 171 passed, 992 assertions saat implementasi; 20 migration `Ran` di lokal; `php -l`, `view:cache` lolos |
+| Dokumentasi | Selesai | `DATABASE`, `FEATURES`, `ARCHITECTURE`, `KNOWN_ISSUES`, `CHANGELOG`, `PROJECT_STATUS`, `TESTING`, `SETUP`, `AI_CONTEXT`, `DECISIONS`, `DEVELOPMENT_RULES`, `IMPLEMENTATION_PLAN` |
 
-**Tidak termasuk:** >2 shift/rotasi per karyawan, kalender libur nasional otomatis, browser/E2E test untuk JS terbaru, MySQL test. Perubahan belum di-commit.
+**Tidak termasuk:** >2 shift/rotasi per karyawan, kalender libur nasional otomatis, browser/E2E test untuk JS terbaru, MySQL test. Perubahan sudah di-commit.
+
+## 2.2 Implementasi 29 Desember 2026 — Jatah Cuti Tahunan (Selesai)
+
+| Item | Status | Output |
+|---|---|---|
+| Kuota cuti tahunan per karyawan (default 12 hari kerja efektif) | Selesai | Kolom `pengaturan_lokasi.jatah_cuti_tahunan`, `JatahCutiService`, validasi pengajuan, test `JatahCutiTest` |
+| Kartu shift dapat diklik dan input jatah cuti di Pengaturan Kantor | Selesai | Tautan kartu `?shift=pagi\|malam`, input `jatah_cuti_tahunan`, test halaman pengaturan |
+| Tampilan sisa jatah cuti | Selesai | Kartu dashboard/cuti karyawan, stat detail karyawan, sisa jatah di daftar cuti admin |
+| Verifikasi | Selesai | 186 passed, 1074 assertions; 22 migration `Ran` di lokal; `view:clear` sukses |
+| Dokumentasi | Selesai | `FEATURES`, `DATABASE`, `DECISIONS` (ADR-018), `API_DOCUMENTATION`, `TESTING`, `CHANGELOG`, `PROJECT_OVERVIEW`, `PROJECT_STATUS`, `KNOWN_ISSUES`, `IMPLEMENTATION_PLAN` |
+
+**Tidak termasuk:** carry-over antar tahun, kuota untuk `Izin`/`Sakit`/`Keperluan mendesak`, pembatalan cuti, lampiran bukti, batas durasi khusus, dan constraint eksklusif rentang tanggal.
 
 ## 3. Fase 1 (P0) — Perbaikan Kebenaran dan Konsistensi
 
@@ -86,7 +98,7 @@ Hanya diambil setelah kebutuhan bisnis dan desain disepakati:
 - API publik/mobile dengan autentikasi token (Sanctum), rate limit, dan dokumentasi OpenAPI.
 - Notifikasi email/WhatsApp untuk cuti, verifikasi, dan pengingat presensi.
 - PWA/offline atau aplikasi mobile.
-- Kuota/saldo cuti, lampiran bukti, pembatalan cuti, dan kalender libur nasional otomatis (libur manual per tanggal sudah tersedia).
+- Lampiran bukti cuti, pembatalan cuti, carry-over kuota, dan kalender libur nasional otomatis (kuota cuti tahunan dan libur manual per tanggal sudah tersedia).
 - Multi-lokasi, lebih dari dua shift, rotasi, atau penugasan jadwal per karyawan (dua shift global `pagi`/`malam` sudah tersedia).
 - Rentang hari libur sekaligus, hari libur berulang tahunan, dan kalender libur bersama.
 - Koreksi presensi oleh karyawan dengan persetujuan admin; audit trail lebih rinci.

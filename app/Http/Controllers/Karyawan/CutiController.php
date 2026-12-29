@@ -4,12 +4,17 @@ namespace App\Http\Controllers\Karyawan;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
+use App\Services\JatahCutiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CutiController extends Controller
 {
+    public function __construct(private readonly JatahCutiService $jatahCuti)
+    {
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -41,6 +46,26 @@ class CutiController extends Controller
                 throw ValidationException::withMessages([
                     'tanggal_mulai' => 'Tanggal tersebut bertabrakan dengan pengajuan cuti yang masih menunggu atau sudah disetujui.',
                 ]);
+            }
+
+            if ($data['jenis_cuti'] === 'Cuti tahunan') {
+                $hariPerTahun = $this->jatahCuti->hariKerjaPerTahun($data['tanggal_mulai'], $data['tanggal_selesai']);
+
+                if (array_sum($hariPerTahun) === 0) {
+                    throw ValidationException::withMessages([
+                        'tanggal_mulai' => 'Rentang tanggal tidak memiliki hari kerja efektif untuk cuti tahunan.',
+                    ]);
+                }
+
+                foreach ($hariPerTahun as $tahun => $hari) {
+                    $ringkasan = $this->jatahCuti->ringkasanCuti($employee, $tahun);
+
+                    if ($ringkasan['terpakai'] + $hari > $ringkasan['jatah']) {
+                        throw ValidationException::withMessages([
+                            'tanggal_mulai' => 'Jatah cuti tahunan '.$tahun.' tidak mencukupi. Jatah '.$ringkasan['jatah'].' hari, terpakai '.$ringkasan['terpakai'].' hari, sisa '.$ringkasan['sisa'].' hari, pengajuan ini '.$hari.' hari.',
+                        ]);
+                    }
+                }
             }
 
             $employee->cuti()->create([

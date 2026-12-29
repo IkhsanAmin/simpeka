@@ -10,17 +10,17 @@
 | Konfigurasi | `config/database.php` |
 | Foreign key | Aktif (`DB_FOREIGN_KEYS` default `true`) |
 | Charset aplikasi | UTF-8 |
-| Migrasi | 21 file, seluruhnya berstatus `Ran` di database lokal |
+| Migrasi | 22 file, seluruhnya berstatus `Ran` di database lokal |
 | Akses aplikasi | Eloquent ORM; query builder untuk transaksi/streaming |
 
 Database MySQL sudah tersedia definisinya di `config/database.php` tetapi belum dikonfigurasi/diuji. Rencana pemindahan ada di [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
 
-## 2. Kondisi Data Lokal (Verifikasi 28 Desember 2026)
+## 2. Kondisi Data Lokal (Verifikasi 29 Desember 2026)
 
 | Tabel | Jumlah | Keterangan |
 |---|---:|---|
 | `pengguna` | 4 | Data lokal saat verifikasi; jumlah dapat berubah |
-| `pengaturan_lokasi` | 1 | `id=1`, `Kantor Utama`, latitude/longitude `NULL`, radius 100 |
+| `pengaturan_lokasi` | 1 | `id=1`, `Kantor Utama`, latitude/longitude `NULL`, radius 100, `jatah_cuti_tahunan = 12` |
 | `pengaturan_jam_kerja` | 1 | Record lama dipetakan ke `pagi` (`08:00–22:00`, toleransi 10, batas pulang 60); `malam` belum dibuat |
 | `presensi` | 0 | — |
 | `cuti` | 0 | — |
@@ -28,7 +28,7 @@ Database MySQL sudah tersedia definisinya di `config/database.php` tetapi belum 
 | `riwayat_skors` | 0 | — |
 | `riwayat_status_kepegawaian` | 0 | — |
 
-> Migration 28 Desember 2026 sudah dijalankan di database lokal. Karena sebelumnya hanya ada satu jadwal, record tersebut menjadi `pagi` dan `malam` belum ada. Menyimpan **Pengaturan Kantor** akan membuat shift `malam` default (`16:00–22:00`) otomatis; jadwal lama yang berakhir `22:00` dengan batas pulang 60 menit perlu disesuaikan agar tidak tumpang tindih. Presensi karyawan membutuhkan koordinat lokasi kantor terisi.
+> Migration 28 dan 29 Desember 2026 sudah dijalankan di database lokal. Karena sebelumnya hanya ada satu jadwal, record tersebut menjadi `pagi` dan `malam` belum ada. Menyimpan **Pengaturan Kantor** akan membuat shift `malam` default (`16:00–22:00`) otomatis; jadwal lama yang berakhir `22:00` dengan batas pulang 60 menit perlu disesuaikan agar tidak tumpang tindih. Presensi karyawan membutuhkan koordinat lokasi kantor terisi.
 
 ## 3. Tabel Domain Aplikasi
 
@@ -96,9 +96,10 @@ Menyimpan satu lokasi kantor global (singleton `id = 1`). Model: `PengaturanLoka
 | `latitude` | DECIMAL(10,7) | Yes | NULL | Koordinat kantor |
 | `longitude` | DECIMAL(10,7) | Yes | NULL | Koordinat kantor |
 | `radius_meter` | INT UNSIGNED | No | `100` | Radius validasi GPS (10–1000 dari UI) |
+| `jatah_cuti_tahunan` | SMALLINT UNSIGNED | No | `12` | Jatah hari kerja efektif cuti tahunan per karyawan per tahun kalender (0–365 dari UI) |
 | `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | — |
 
-Migration `2026_12_19_000001` menyisipkan baris default `id=1` (`Kantor Utama`, radius 100, koordinat NULL).
+Migration `2026_12_19_000001` menyisipkan baris default `id=1` (`Kantor Utama`, radius 100, koordinat NULL). Migration `2026_12_29_000001_add_jatah_cuti_tahunan_to_pengaturan_lokasi_table.php` menambahkan kolom `jatah_cuti_tahunan` dengan default 12 untuk baris yang sudah ada.
 
 ### 3.4 `presensi`
 
@@ -162,6 +163,8 @@ Menyimpan pengajuan cuti/izin. Model: `Cuti`.
 | `tanggal_diajukan` | DATETIME | No | — | Diisi `now()` saat pengajuan |
 | `tanggal_ditinjau` | DATETIME | Yes | NULL | Diisi saat admin memutuskan |
 | `created_at`, `updated_at` | TIMESTAMP | Yes | NULL | — |
+
+- Kuota tahunan dihitung dari `pengaturan_lokasi.jatah_cuti_tahunan` per tahun kalender untuk jenis `Cuti tahunan` berstatus `Menunggu`/`Disetujui`; `Ditolak` dan jenis cuti lain tidak mengurangi kuota. Hari dihitung hanya jika tanggal bukan `hari_libur` dan minimal satu shift bekerja pada hari ISO tersebut (fallback Senin–Jumat bila belum ada jadwal).
 
 ### 3.7 `riwayat_skors`
 
@@ -321,7 +324,7 @@ Catatan ERD: `PENGATURAN_LOKASI` tidak memiliki relasi foreign key (digunakan se
 
 ## 6. Migration
 
-Seluruh 20 migration sudah dijalankan pada database lokal (18 migration awal, lalu 2 migration shift/libur).
+Seluruh 22 migration sudah dijalankan pada database lokal (19 migration awal, 2 migration shift/libur, 1 migration biodata, lalu 1 migration jatah cuti tahunan).
 
 | # | File Migration | Isi |
 |---|---|---|
@@ -345,8 +348,10 @@ Seluruh 20 migration sudah dijalankan pada database lokal (18 migration awal, la
 | 18 | `2026_12_20_000009_add_batas_presensi_pulang_to_pengaturan_jam_kerja_table.php` | `batas_presensi_pulang_menit` default 60 |
 | 19 | `2026_12_28_000001_add_shift_to_pengaturan_jam_kerja_and_presensi.php` | `jenis_shift` unique di jadwal; backfill record pertama `pagi`, kedua `malam`; `presensi.jenis_shift` diisi `pagi` untuk status selain `Tidak Hadir` |
 | 20 | `2026_12_28_000002_create_hari_libur_table.php` | Tabel `hari_libur` + unique `tanggal` + FK `dibuat_oleh` |
+| 21 | `2026_12_28_000003_add_biodata_to_pengguna_table.php` | `nik`, `jenis_kelamin`, `alamat` pada `pengguna` |
+| 22 | `2026_12_29_000001_add_jatah_cuti_tahunan_to_pengaturan_lokasi_table.php` | `jatah_cuti_tahunan` default 12 pada `pengaturan_lokasi` |
 
-*Catatan: terdapat 20 file migration proyek (3 bawaan Laravel + 17 migration domain); nomor di atas menunjukkan urutan eksekusi aktual.*
+*Catatan: terdapat 22 file migration proyek (3 bawaan Laravel + 19 migration domain); nomor di atas menunjukkan urutan eksekusi aktual.*
 
 Hal yang perlu diperhatikan:
 

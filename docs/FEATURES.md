@@ -39,6 +39,7 @@ Dokumen ini memetakan fitur berdasarkan route, controller, view, dan test yang a
 | 31 | Biodata karyawan (NIK, Jenis Kelamin, Alamat) | Admin | Tersedia, tercakup test | `KaryawanController`, `KaryawanEmploymentStatusTest` |
 | 32 | Captcha gambar internal pada login | Semua | Tersedia, tercakup test | `AuthController@showCaptcha`, `AuthenticationTest` |
 | 33 | Placeholder radius presensi | Admin | Tersedia | `resources/views/admin/pengaturan/index.blade.php` |
+| 34 | Jatah cuti tahunan & sisa jatah | Admin/Karyawan | Tersedia, tercakup test | `JatahCutiService`, `JatahCutiTest` |
 
 ## 2. Detail Fitur dan Alur
 
@@ -100,17 +101,17 @@ Setiap perubahan status kepegawaian mencatat `riwayat_status_kepegawaian` (`diub
 ### 2.5 Pengaturan Kantor, Shift, dan Hari Libur
 
 - Satu halaman `GET /admin/pengaturan`, simpan `PUT /admin/pengaturan`.
-- Halaman memuat lokasi kantor (dengan placeholder "Masukkan batas radius presensi (maksimal 1000 Meter)" pada input radius), dropdown shift yang diedit (**Pagi**/**Malam**), form jadwal shift terpilih, ringkasan kedua shift, daftar hari libur, dan tombol tutup presensi hari ini. Query `?shift=pagi|malam` memilih jadwal yang ditampilkan; nilai tidak dikenal kembali ke `pagi`.
-- Dropdown hanya memilih jadwal untuk diedit, bukan mengaktifkan/menonaktifkan shift; tidak ada tombol buka presensi harian untuk shift.
+- Halaman memuat lokasi kantor (dengan placeholder "Masukkan batas radius presensi (maksimal 1000 Meter)" pada input radius), **kartu shift yang dapat diklik** (**Pagi**/**Malam**), form jadwal shift terpilih, ringkasan kedua shift, jatah cuti tahunan, daftar hari libur, dan tombol tutup presensi hari ini. Kartu shift adalah tautan ke `?shift=pagi|malam` (kartu terpilih memakai `aria-current="true"`); nilai tidak dikenal kembali ke `pagi`.
+- Kartu shift hanya memilih jadwal untuk diedit, bukan mengaktifkan/menonaktifkan shift; tidak ada dropdown pemilih shift dan tidak ada tombol buka presensi harian untuk shift.
 - Default shift:
   - `pagi`: `08:00–15:00`, toleransi 15 menit, batas pulang 30 menit.
   - `malam`: `16:00–22:00`, toleransi 15 menit, batas pulang 30 menit.
   - Keduanya default hari kerja Senin–Jumat `[1,2,3,4,5]`, zona `Asia/Jakarta`, dan dapat diedit per shift.
-- Validasi: `jenis_shift` `pagi|malam`; nama lokasi (≤100); lat (-90..90); lng (-180..180); radius 10–1000 m; nama pengaturan; `jam_masuk`/`jam_pulang` format `H:i`; `jam_pulang` setelah `jam_masuk`; batas pulang 1–360 menit; toleransi 0–180 menit; zona waktu valid (UI: Asia/Jakarta, Asia/Makassar, Asia/Jayapura); `hari_kerja` array unik hari ISO 1–7 minimal 1.
+- Validasi: `jenis_shift` `pagi|malam`; nama lokasi (≤100); lat (-90..90); lng (-180..180); radius 10–1000 m; `jatah_cuti_tahunan` integer 0–365 (default 12); nama pengaturan; `jam_masuk`/`jam_pulang` format `H:i`; `jam_pulang` setelah `jam_masuk`; batas pulang 1–360 menit; toleransi 0–180 menit; zona waktu valid (UI: Asia/Jakarta, Asia/Makassar, Asia/Jayapura); `hari_kerja` array unik hari ISO 1–7 minimal 1.
 - **Batas tengah malam:** `jam_pulang + batas_presensi_pulang_menit` tidak boleh melewati 1440 menit (00:00); shift tidak boleh melewati tengah malam.
 - **Tidak tumpang tindih:** jendela operasional `[jam_masuk, jam_pulang + batas_presensi_pulang_menit)` pada hari kerja yang sama tidak boleh beririsan dengan shift lain. Dengan default, jendela operasional Pagi `08:00–15:30` dan Malam `16:00–22:30`; presensi masuk sendiri ditutup tepat pada `jam_pulang` sehingga ada jeda `15:30–16:00`.
 - **Efek langsung edit jadwal:** admin boleh mengubah jadwal kapan saja, termasuk saat shift berjalan. Controller mengembalikan peringatan bila shift yang diedit sedang beroperasi. Request berikutnya langsung memakai jadwal terbaru (tanpa cron); `waktu_masuk`, `waktu_pulang`, dan `menit_terlambat` record lama tidak dihitung ulang; batas verifikasi lupa pulang mengikuti jadwal terbaru shift record tersebut. Karyawan yang sudah masuk tetap dapat menyelesaikan pulang meski hari kerjanya diubah.
-- Dalam satu transaksi: `updateOrCreate(['id' => 1])` untuk lokasi, `updateOrCreate(['jenis_shift' => $jenis])` untuk shift yang disimpan, `firstOrCreate` shift lain dengan default bila belum ada, lalu menyamakan `zona_waktu` semua shift dengan zona yang disubmit.
+- Dalam satu transaksi: `updateOrCreate(['id' => 1])` untuk lokasi (termasuk `jatah_cuti_tahunan`), `updateOrCreate(['jenis_shift' => $jenis])` untuk shift yang disimpan, `firstOrCreate` shift lain dengan default bila belum ada, lalu menyamakan `zona_waktu` semua shift dengan zona yang disubmit.
 - **Hari libur terjadwal** (`POST /admin/hari-libur`): `tanggal` wajib date, hari ini atau setelahnya menurut zona kantor, unik; `nama` wajib string ≤100. `DELETE /admin/hari-libur/{hariLibur}` menghapusnya.
 - **Tutup presensi hari ini** (`POST /admin/presensi/tutup-hari-ini`): idempoten; membuat hari libur tanggal hari ini bernama `Presensi ditutup hari ini` bila belum ada. Bila sudah ada catatan presensi hari ini, respons menyertakan peringatan jumlah record; record lama tidak dihapus.
 - **Buka kembali presensi hari ini** (`DELETE /admin/presensi/buka-hari-ini`): menghapus hari libur tanggal hari ini bila ada; sukses idempoten bila tidak ada.
@@ -152,9 +153,11 @@ Setiap perubahan status kepegawaian mencatat `riwayat_status_kepegawaian` (`diub
 ### 2.8 Cuti/Izin
 
 - **Karyawan mengajukan** (`POST /karyawan/cuti`): jenis (`Cuti tahunan`, `Izin`, `Sakit`, `Keperluan mendesak`), `tanggal_mulai ≥ hari ini`, `tanggal_selesai ≥ tanggal_mulai`, alasan 5–2000 karakter. Transaksi mengunci baris karyawan lalu menolak bila bentrok dengan cuti miliknya berstatus `Menunggu`/`Disetujui`. Status awal `Menunggu`, `tanggal_diajukan = now()`.
+- **Kuota cuti tahunan:** `pengaturan_lokasi.jatah_cuti_tahunan` (default 12) dibagi per karyawan per tahun kalender. Hanya `Cuti tahunan` berstatus `Menunggu`/`Disetujui` yang mengurangi kuota; `Ditolak` tidak. Penghitungan memakai **hari kerja efektif**: tanggal dihitung bila minimal satu shift bekerja pada hari ISO tersebut dan tanggal bukan `hari_libur`; bila belum ada `pengaturan_jam_kerja`, fallback Senin–Jumat. `Izin`, `Sakit`, dan `Keperluan mendesak` tidak dibatasi dan tidak mengurangi kuota.
+- **Validasi kuota:** `Cuti tahunan` ditolak bila rentang tidak punya hari kerja efektif atau jumlah hari efektif per tahun kalender melebihi sisa kuota tahun tersebut. Cuti lintas tahun dicek per tahun kalender. Pengajuan `Cuti tahunan` berstatus `Menunggu` langsung memakai kuota.
 - **Admin meninjau** (`PUT /admin/cuti/{cuti}/status`): hanya cuti berstatus `Menunggu`; input `status` (`Disetujui`/`Ditolak`) dan `catatan_admin` (≤5000). Transaksi mengunci baris karyawan lalu cuti, memastikan masih `Menunggu`, menyimpan peninjau dan waktu tinjau. Cuti yang sudah ditinjau tidak dapat diubah.
-- Karyawan melihat cuti berlangsung (Disetujui yang mencakup hari ini) dan sisa hari, serta 3 riwayat terbaru dengan catatan admin.
-- Tidak ada kuota/saldo cuti dan tidak ada pembatalan pengajuan.
+- Karyawan melihat kartu **Sisa jatah cuti** di beranda dan halaman cuti (tahun berjalan, terpakai, sisa), cuti berlangsung tanpa hitung mundur sisa hari, catatan bahwa hanya Cuti tahunan yang mengurangi kuota, serta 3 riwayat terbaru dengan catatan admin. Admin melihat sisa jatah pada detail karyawan dan daftar pengajuan cuti.
+- Tidak ada saldo/kuota lintas tahun (carry-over), pembatalan pengajuan, atau lampiran bukti.
 
 ### 2.9 Rekam Presensi (Admin)
 

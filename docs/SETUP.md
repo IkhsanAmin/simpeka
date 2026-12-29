@@ -125,7 +125,7 @@ php artisan test
 
 - `phpunit.xml` memakai SQLite `:memory:`, `SESSION_DRIVER=array`, `CACHE_STORE=array`, `QUEUE_CONNECTION=sync`.
 - Test tidak menyentuh database lokal.
-- Hasil verifikasi 28 Desember 2026: **171 passed, 992 assertions**.
+- Hasil verifikasi 29 Desember 2026: **186 passed, 1074 assertions**.
 
 ## 8. Troubleshooting Instalasi
 

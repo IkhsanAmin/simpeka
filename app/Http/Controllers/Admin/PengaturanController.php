@@ -58,6 +58,7 @@ class PengaturanController extends Controller
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'radius_meter' => ['required', 'integer', 'between:10,1000'],
+            'jatah_cuti_tahunan' => ['required', 'integer', 'between:0,365'],
             'nama_pengaturan' => ['required', 'string', 'max:100'],
             'jam_masuk' => ['required', 'date_format:H:i'],
             'jam_pulang' => ['required', 'date_format:H:i', 'after:jam_masuk'],
@@ -110,6 +111,7 @@ class PengaturanController extends Controller
                     'latitude' => $validated['latitude'],
                     'longitude' => $validated['longitude'],
                     'radius_meter' => $validated['radius_meter'],
+                    'jatah_cuti_tahunan' => (int) $validated['jatah_cuti_tahunan'],
                 ]
             );
 

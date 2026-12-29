@@ -151,7 +151,7 @@
     @if ($halamanKaryawan === 'beranda')
     <section class="employee-summary">
         <article class="summary-card"><span class="summary-symbol">▦</span><div><p>Total presensi</p><strong>{{ $totalPresensi }}</strong><small>Catatan kehadiran</small></div></article>
-        <article class="summary-card"><span class="summary-symbol summary-orange">◷</span><div><p>Cuti menunggu</p><strong>{{ $jumlahCutiMenunggu }}</strong><small>Pengajuan diproses</small></div></article>
+        <article class="summary-card"><span class="summary-symbol summary-orange">▤</span><div><p>Sisa jatah cuti</p><strong>{{ $jatahCuti['sisa'] }}</strong><small>dari {{ $jatahCuti['jatah'] }} hari · {{ $jatahCuti['tahun'] }}</small></div></article>
     </section>
 
     @endif
@@ -179,16 +179,23 @@
         <div class="employee-feedback success-feedback" role="status">{{ session('success') }}</div>
     @endif
 
+    <section class="employee-panel leave-quota-panel">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">JATAH CUTI</p>
+                <h2>Sisa jatah cuti tahunan</h2>
+            </div>
+            <strong class="leave-quota-value">{{ $jatahCuti['sisa'] }} / {{ $jatahCuti['jatah'] }} hari</strong>
+        </div>
+        <p class="leave-quota-copy">Tahun {{ $jatahCuti['tahun'] }} · terpakai {{ $jatahCuti['terpakai'] }} hari (pengajuan Menunggu dan Disetujui).</p>
+    </section>
+
     @forelse ($cutiSedangBerlangsung as $cutiAktif)
-        @php
-            $sisaHariCuti = now()->startOfDay()->diffInDays($cutiAktif->tanggal_selesai->copy()->startOfDay());
-        @endphp
         <section class="active-leave-card" aria-live="polite">
             <div class="active-leave-icon">✓</div>
             <div class="active-leave-content">
                 <p class="eyebrow">CUTI SEDANG BERLANGSUNG</p>
                 <h2>{{ $cutiAktif->jenis_cuti ?? 'Cuti' }}</h2>
-                <strong>{{ $sisaHariCuti > 0 ? 'Sisa masa cuti '.$sisaHariCuti.' hari lagi' : 'Hari terakhir cuti' }}</strong>
                 <span>{{ $cutiAktif->tanggal_mulai->translatedFormat('d M Y') }} – {{ $cutiAktif->tanggal_selesai->translatedFormat('d M Y') }}</span>
             </div>
         </section>
@@ -208,6 +215,7 @@
                 </select>
                 @error('jenis_cuti')<small class="field-error">{{ $message }}</small>@enderror
             </label>
+            <p class="leave-note">Hanya Cuti tahunan yang mengurangi jatah {{ $jatahCuti['jatah'] }} hari. Izin, Sakit, dan Keperluan mendesak tidak mengurangi jatah cuti tahunan.</p>
             <div class="leave-date-fields">
                 <label>Tanggal mulai
                     <input type="date" name="tanggal_mulai" min="{{ now()->toDateString() }}" value="{{ old('tanggal_mulai') }}" required>

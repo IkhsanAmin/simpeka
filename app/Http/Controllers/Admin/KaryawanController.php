@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
+use App\Services\JatahCutiService;
 use App\Services\SkorsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,9 +86,11 @@ class KaryawanController extends Controller
             ->with('success', 'Karyawan berhasil ditambahkan.');
     }
 
-    public function show(Pengguna $karyawan)
+    public function show(Pengguna $karyawan, JatahCutiService $jatahCutiService)
     {
         abort_unless($karyawan->role === 'karyawan', 404);
+
+        $jatahCuti = $jatahCutiService->ringkasanCuti($karyawan);
 
         $riwayatSkors = $karyawan->riwayatSkors()
             ->orderByDesc('tanggal_mulai')
@@ -123,7 +126,8 @@ class KaryawanController extends Controller
             'riwayatPresensi',
             'riwayatCuti',
             'totalPresensi',
-            'totalCuti'
+            'totalCuti',
+            'jatahCuti'
         ));
     }
 

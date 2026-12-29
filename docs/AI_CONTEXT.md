@@ -43,7 +43,7 @@ Dokumen ringkas untuk agen AI yang melanjutkan pekerjaan di repositori ini. Baca
 ## 3. Perintah Penting
 
 ```powershell
-php artisan test                     # 171 test, 992 assertion, SQLite :memory:
+php artisan test                     # 186 test, 1074 assertion, SQLite :memory:
 php artisan migrate:status           # cek migration
 php artisan serve                    # server lokal
 php artisan simpeka:admin            # buat admin awal dari env SIMPEKA_ADMIN_*
@@ -59,7 +59,7 @@ Jangan menjalankan `migrate:fresh`, `db:wipe`, atau menghapus data lokal kecuali
 - **Middleware**: `auth`, `role:admin`/`role:karyawan` (`App\Http\Middleware\EnsureRole`), `throttle:10,1` untuk presensi. Route admin dan karyawan dipisah prefix.
 - **Controller**: `AuthController`, `DashboardController`, `PresensiController`, `Admin\{Karyawan,Cuti,MonitoringPresensi,RekamPresensi,Laporan,Pengaturan,HariLibur}Controller`, `Karyawan\CutiController`.
 - **Model**: `Pengguna`, `Presensi`, `Cuti`, `PengaturanJamKerja`, `PengaturanLokasi`, `RiwayatSkors`, `RiwayatStatusKepegawaian`, `HariLibur`.
-- **Service**: `SkorsService::aktifkanSkorsSelesai()` untuk aktivasi skors otomatis; `JadwalShiftService` untuk dua shift otomatis, hari libur, jendela waktu, cutoff, dan zona waktu.
+- **Service**: `SkorsService::aktifkanSkorsSelesai()` untuk aktivasi skors otomatis; `JadwalShiftService` untuk dua shift otomatis, hari libur, jendela waktu, cutoff, dan zona waktu; `JatahCutiService` untuk sisa kuota cuti tahunan dan hari kerja efektif.
 - **Command**: `AkhiriSkorsKaryawan` (`karyawan:akhiri-skors`), dijadwalkan harian `00:05`, fallback saat login dan daftar karyawan admin.
 - **View**: 27 Blade, layout `layouts/dashboard.blade.php`, halaman karyawan tunggal `karyawan/dashboard.blade.php` untuk 4 tab, partial admin di `admin/partials`.
 

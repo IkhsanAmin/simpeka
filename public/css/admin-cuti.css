@@ -57,6 +57,13 @@
     white-space: nowrap;
 }
 
+.admin-cuti-quota {
+    display: block;
+    margin-top: 4px;
+    color: var(--admin-cuti-muted);
+    font-size: 11px;
+}
+
 .admin-cuti-reason {
     max-width: 200px;
 }

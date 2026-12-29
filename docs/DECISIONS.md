@@ -15,7 +15,7 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 | ADR-007 | Satu presensi per hari + verifikasi admin untuk pengecualian | Terpasang |
 | ADR-008 | Lifecycle karyawan tanpa hard delete + aktivasi skors otomatis | Terpasang |
 | ADR-009 | Pengaturan lokasi dan jam kerja singleton global | Sebagian digantikan ADR-016 (lokasi tetap singleton) |
-| ADR-010 | Alur cuti dua status keputusan tanpa kuota | Terpasang |
+| ADR-010 | Alur cuti dua status keputusan tanpa kuota | Sebagian digantikan ADR-018 (kuota tahunan) |
 | ADR-011 | Ekspor CSV streaming format lokal (`;`, BOM, formula-safe) | Terpasang |
 | ADR-012 | PHPUnit + SQLite in-memory; CI test saja | Terpasang |
 | ADR-013 | Admin awal lewat Artisan command + env; seeder kosong | Terpasang |
@@ -23,6 +23,7 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 | ADR-015 | Waktu presensi mengikuti zona jadwal, waktu aplikasi untuk modul lain | Sebagian diterapkan, perlu ditinjau |
 | ADR-016 | Dua shift global (`pagi`, `malam`) otomatis berulang; edit jadwal berlaku langsung | Terpasang (28 Des 2026) |
 | ADR-017 | Hari libur manual per tanggal dan tutup/buka presensi hari ini | Terpasang (28 Des 2026) |
+| ADR-018 | Jatah cuti tahunan per karyawan dengan hari kerja efektif | Terpasang (29 Des 2026) |
 
 ---
 
@@ -109,7 +110,7 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 
 **Keputusan:** Karyawan mengajukan cuti/izin dengan tanggal dan alasan; status `Menunggu`, lalu admin memutuskan `Disetujui`/`Ditolak` dengan catatan. Bentrok dicek terhadap pengajuan `Menunggu`/`Disetujui` milik karyawan yang sama; cuti disetujui mengecualikan karyawan dari antrean `Tidak Hadir`.
 
-**Konsekuensi:** Tidak ada saldo/kuota cuti, lampiran, pembatalan, atau persetujuan berjenjang. Perlindungan bentrok bergantung pada transaksi dan `lockForUpdate()` yang tidak efektif di SQLite; tidak ada constraint eksklusif rentang tanggal.
+**Konsekuensi:** Saldo/kuota cuti tahunan kemudian ditambahkan melalui [ADR-018](#adr-018--jatah-cuti-tahunan-per-karyawan-dengan-hari-kerja-efektif); lampiran, pembatalan, dan persetujuan berjenjang tetap tidak ada. Perlindungan bentrok bergantung pada transaksi dan `lockForUpdate()` yang tidak efektif di SQLite; tidak ada constraint eksklusif rentang tanggal.
 
 ## ADR-011 — Ekspor CSV Format Lokal dan Aman
 
@@ -148,7 +149,7 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 **Keputusan (28 Desember 2026):**
 
 - `pengaturan_jam_kerja` memiliki maksimal dua baris unik `jenis_shift`: `pagi` (default `08:00–15:00`) dan `malam` (default `16:00–22:00`); toleransi default 15 menit dan batas pulang 30 menit; hari kerja default Senin–Jumat; zona waktu dipakai bersama.
-- Dropdown shift di Pengaturan Kantor hanya memilih jadwal yang diedit, bukan mengaktifkan shift. Menyimpan satu shift membuat shift lain dengan default bila belum ada.
+- Kartu shift di Pengaturan Kantor (`?shift=pagi|malam`) hanya memilih jadwal yang diedit, bukan mengaktifkan shift. Menyimpan satu shift membuat shift lain dengan default bila belum ada.
 - `JadwalShiftService` memilih shift otomatis dari hari kerja dan waktu request. Masuk menerima `[jam_masuk, jam_pulang)`; pulang menerima `[jam_pulang, jam_pulang + batas)`; jendela operasional kedua shift tidak boleh tumpang tindih dan tidak boleh melewati tengah malam. Tidak ada cron atau flag aktif.
 - `presensi` menyimpan `jenis_shift`; satu record per (`pengguna_id`, `tanggal`), sehingga tidak bisa dua shift sehari. `Tidak Hadir` tanpa shift memakai `jenis_shift = NULL`. Data lama non-`Tidak Hadir` di-backfill `pagi`.
 - Admin dapat mengubah jadwal kapan saja; perubahan berlaku pada request berikutnya. `waktu_masuk`, `waktu_pulang`, dan `menit_terlambat` tidak dihitung ulang; batas pulang/verifikasi mengikuti jadwal terbaru shift record. UI memberi peringatan bila shift yang diedit sedang beroperasi.
@@ -167,3 +168,17 @@ Tidak ditemukan dokumen ADR asli di repositori. Dokumen ini mencatat keputusan a
 - Pada tanggal libur, tidak ada shift aktif; presensi masuk/pulang ditolak; monitoring menyembunyikan antrean Tidak Hadir/verifikasi lupa pulang; dashboard menampilkan banner. Hari kerja berikutnya berjalan normal.
 
 **Konsekuensi:** Operasi sederhana dan aman terhadap data lama. Libur hanya satu hari per record; tidak ada kalender libur nasional otomatis, rentang libur sekaligus, atau hari libur berulang tahunan. Presensi yang sudah masuk sebelum penutupan tidak dapat pulang selama hari itu ditutup; admin harus membuka kembali bila perlu.
+
+## ADR-018 — Jatah Cuti Tahunan per Karyawan dengan Hari Kerja Efektif
+
+**Konteks:** Karyawan membutuhkan batas cuti tahunan yang adil tanpa mengubah alur pengajuan/persetujuan yang sudah ada dan tanpa membebani jenis izin lain.
+
+**Keputusan (29 Desember 2026):**
+
+- `pengaturan_lokasi` (singleton `id=1`) menyimpan `jatah_cuti_tahunan` default 12, dapat diubah admin pada rentang 0–365.
+- Kuota berlaku per karyawan per tahun kalender. Hanya `Cuti tahunan` berstatus `Menunggu`/`Disetujui` yang mengurangi kuota; `Ditolak` tidak. `Izin`, `Sakit`, dan `Keperluan mendesak` tidak dibatasi kuota.
+- Jumlah hari dihitung sebagai **hari kerja efektif**: tanggal dihitung bila minimal satu shift bekerja pada hari ISO tersebut dan tanggal bukan `hari_libur`; bila belum ada `pengaturan_jam_kerja`, fallback Senin–Jumat. Cuti lintas tahun dipecah dan dicek per tahun kalender.
+- Pengajuan `Cuti tahunan` ditolak bila tidak memiliki hari kerja efektif atau melebihi sisa kuota tahun terkait. Pengajuan berstatus `Menunggu` langsung memakai kuota; perhitungan berjalan dalam transaksi yang sama dengan kunci baris karyawan.
+- Tampilan karyawan memakai kartu **Sisa jatah cuti** di beranda dan halaman cuti; hitung mundur sisa hari cuti berlangsung dihapus. Admin melihat sisa jatah di detail karyawan dan daftar cuti.
+
+**Konsekuensi:** Kuota terpusat di `JatahCutiService` dan mengikuti hari kerja shift serta hari libur. Tidak ada carry-over antar tahun, saldo per jenis cuti lain, pembatalan pengajuan, atau batas durasi khusus. `lockForUpdate()` tetap tidak efektif di SQLite sehingga dua pengajuan paralel masih memerlukan MySQL/constraint untuk jaminan penuh. Mengubah jadwal shift atau jatah tahunan langsung memengaruhi sisa kuota tahun berjalan karena kuota dihitung ulang dari data yang ada.

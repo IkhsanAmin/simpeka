@@ -4,21 +4,25 @@ namespace Tests;
 
 use App\Http\Controllers\AuthController;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 abstract class TestCase extends BaseTestCase
 {
-    protected function freshCaptchaCode(): string
+    protected function freshCaptchaCode(): array
     {
-        $this->get(route('captcha.show'))->assertOk();
+        $captchaId = (string) Str::uuid();
 
-        return (string) session(AuthController::CAPTCHA_SESSION_KEY.'.code');
+        $this->get(route('captcha.show', ['captchaId' => $captchaId]))->assertOk();
+
+        return [
+            'captcha_id' => $captchaId,
+            'captcha' => (string) session(AuthController::CAPTCHA_SESSION_KEY.'.'.$captchaId.'.code'),
+        ];
     }
 
     protected function postLogin(array $data): TestResponse
     {
-        $data['captcha'] = $this->freshCaptchaCode();
-
-        return $this->post(route('login.process'), $data);
+        return $this->post(route('login.process'), array_merge($data, $this->freshCaptchaCode()));
     }
 }

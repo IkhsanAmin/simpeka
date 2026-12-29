@@ -7,6 +7,35 @@ Dokumen ini disusun dari riwayat Git lokal, tanggal migration, kode, dan hasil a
 - Total commit pada riwayat lokal saat audit: 482 (2026-12-19: 62 commit; 2026-12-20: 420 commit)
 - Tanggal audit dokumentasi: 25 Desember 2026
 
+## [Unreleased] — 2026-12-29 (Jatah Cuti Tahunan)
+
+### Added
+
+- Kolom `pengaturan_lokasi.jatah_cuti_tahunan` (default 12, validasi 0–365) dan input **Jatah Cuti Tahunan** di halaman Pengaturan Kantor melalui migration `2026_12_29_000001_add_jatah_cuti_tahunan_to_pengaturan_lokasi_table.php`.
+- `JatahCutiService`: menghitung hari kerja efektif (minimal satu shift bekerja dan bukan `hari_libur`; fallback Senin–Jumat bila jadwal shift belum ada) serta sisa jatah per karyawan per tahun kalender.
+- Kuota tahunan untuk `Cuti tahunan` berstatus `Menunggu`/`Disetujui`; pengajuan ditolak bila 0 hari efektif atau melebihi sisa kuota tahun terkait, termasuk pengecekan terpisah untuk cuti lintas tahun. `Izin`, `Sakit`, dan `Keperluan mendesak` tidak dibatasi kuota.
+- Kartu **Sisa jatah cuti** di dashboard dan halaman Cuti karyawan, stat **Sisa Jatah Cuti** di detail karyawan admin, dan sisa jatah di bawah nama karyawan pada daftar cuti admin.
+- Test `JatahCutiTest` (14 test) dan pembaruan `KaryawanCutiTest`/`PengaturanJamKerjaTest`.
+
+### Changed
+
+- Halaman Pengaturan Kantor tidak lagi memakai dropdown pemilih shift; kartu **Pagi**/**Malam** dapat diklik sebagai tautan `?shift=pagi|malam` dengan `aria-current` pada pilihan aktif.
+- Hitung mundur `Sisa masa cuti X hari lagi` pada halaman cuti karyawan dihapus dan diganti ringkasan sisa jatah cuti tahunan; form pengajuan menampilkan catatan bahwa hanya `Cuti tahunan` yang mengurangi kuota.
+
+### Fixed
+
+- Helper `tests/TestCase.php` disesuaikan dengan alur captcha ber-ID (`/captcha/{captchaId}` + `captcha_id`) agar test login berjalan kembali.
+
+### Documentation
+
+- Sinkronisasi `FEATURES.md`, `DATABASE.md`, `DECISIONS.md` (ADR-018), `API_DOCUMENTATION.md`, `TESTING.md`, `CHANGELOG.md`, `PROJECT_OVERVIEW.md`, `PROJECT_STATUS.md`, `KNOWN_ISSUES.md`, `IMPLEMENTATION_PLAN.md`.
+
+### Verified
+
+- `php artisan test`: 186 passed, 1074 assertions (SQLite in-memory).
+- `php artisan migrate`: migration jatah cuti tahunan berhasil dijalankan pada database lokal; total 22 migration `Ran`.
+- `php artisan view:clear`: sukses.
+
 ## [Unreleased] — 2026-12-28 (Shift Pagi/Malam dan Hari Libur)
 
 ### Added

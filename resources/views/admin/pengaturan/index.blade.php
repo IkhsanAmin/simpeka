@@ -7,7 +7,7 @@
     <script src="{{ asset('js/admin-monitoring-presensi.js') }}" defer></script>
     @include('admin.partials.page-intro', [
         'title' => 'Pengaturan Kantor',
-        'description' => 'Atur lokasi kantor, radius validasi GPS, jadwal shift, dan hari libur karyawan.',
+        'description' => 'Atur lokasi kantor, radius validasi GPS, jadwal shift, jatah cuti tahunan, dan hari libur karyawan.',
     ])
 
     @include('admin.partials.flash-alerts', [
@@ -27,20 +27,13 @@
 
     <section class="panel">
         <h2>Jadwal Shift</h2>
-        <p class="muted">Presensi masuk dan pulang dipilih otomatis oleh sistem sesuai jam dan hari kerja. Pilih shift yang ingin diatur.</p>
-
-        <div class="settings-shift-selector">
-            <label for="shiftSelector">Pilih jadwal shift</label>
-            <select id="shiftSelector" class="settings-input" onchange="window.location.href = this.value">
-                @foreach ($daftarShift as $jenis => $label)
-                    <option value="{{ route('admin.pengaturan.index', ['shift' => $jenis]) }}" @selected($jenis === $shiftDipilih)>{{ $label }}</option>
-                @endforeach
-            </select>
-        </div>
+        <p class="muted">Presensi masuk dan pulang dipilih otomatis oleh sistem sesuai jam dan hari kerja. Klik kartu shift yang ingin diatur.</p>
 
         <div class="settings-shift-summary">
             @foreach ($ringkasanShift as $jenis => $shift)
-                <article class="settings-shift-card {{ $jenis === $shiftDipilih ? 'is-selected' : '' }}">
+                <a href="{{ route('admin.pengaturan.index', ['shift' => $jenis]) }}"
+                   class="settings-shift-card {{ $jenis === $shiftDipilih ? 'is-selected' : '' }}"
+                   @if ($jenis === $shiftDipilih) aria-current="true" @endif>
                     <span>
                         {{ $daftarShift[$jenis] }}
                         @if (!$shift->exists)
@@ -53,7 +46,7 @@
                         {{ \Illuminate\Support\Carbon::parse('2000-01-01 '.$shift->jam_pulang)->addMinutes((int) $shift->batas_presensi_pulang_menit)->format('H:i') }}.
                         Hari kerja: {{ implode(', ', array_map(fn ($hari) => $daftarHari[$hari] ?? $hari, $shift->hari_kerja)) }}.
                     </small>
-                </article>
+                </a>
             @endforeach
         </div>
     </section>
@@ -166,6 +159,17 @@
             </div>
 
             <p class="muted settings-helper">Jam masuk ditutup saat jam pulang dan presensi pulang ditutup setelah batas presensi pulang. Jadwal Pagi dan Malam tidak boleh saling tumpang tindih pada hari kerja yang sama dan tidak boleh melewati tengah malam.</p>
+        </section>
+
+        <section class="panel">
+            <h2>Jatah Cuti Tahunan</h2>
+            <p class="muted">Jumlah hari kerja efektif cuti tahunan per karyawan dalam satu tahun kalender.</p>
+
+            <label for="jatah_cuti_tahunan">Jatah cuti tahunan (hari)</label>
+            <input id="jatah_cuti_tahunan" name="jatah_cuti_tahunan" type="number" min="0" max="365" required
+                   value="{{ old('jatah_cuti_tahunan', $lokasi?->jatah_cuti_tahunan ?? 12) }}"
+                   class="settings-input">
+            <p class="muted settings-helper">Contoh: 12 hari. Pengajuan Cuti tahunan berstatus Menunggu dan Disetujui mengurangi jatah; pengajuan yang melebihi sisa ditolak. Izin, Sakit, dan Keperluan mendesak tidak mengurangi jatah.</p>
         </section>
 
         <button type="submit" class="logout-button settings-submit">
