@@ -250,7 +250,9 @@ class KaryawanController extends Controller
                 ];
 
                 if ($statusSebelumnya === 'Skors' && $riwayatTerakhir) {
-                    $riwayatTerakhir->update($dataSkors);
+                    $karyawan->riwayatSkors()
+                        ->whereKey($riwayatTerakhir->id)
+                        ->update($dataSkors);
                 } else {
                     $karyawan->riwayatSkors()->create($dataSkors);
                 }
